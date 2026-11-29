@@ -1,0 +1,37 @@
+name: Python CI
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+    paths:
+      - "python/**/*.py"
+      - "src/**/*.rs"
+      - "pyproject.toml"
+      - "uv.lock"
+  push:
+    branches:
+      - main
+    paths:
+      - "python/**/*.py"
+      - "src/**/*.rs"
+      - "pyproject.toml"
+      - "uv.lock"
+
+jobs:
+  run-python-ci:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+      - name: Install dependencies
+        run: uv sync --all-extras --dev
+      - name: Build and Install Extension
+        run: uvx maturin develop --release
+      - name: Run tests
+        run: uv run pytest python/tests/

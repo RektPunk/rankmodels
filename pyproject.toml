@@ -1,0 +1,20 @@
+[project]
+name = "rankmodels"
+version = "0.0.1"
+description = "Probabilistic ranking models and statistical methods."
+readme = "README.md"
+authors = [{ name = "RektPunk", email = "rektpunk@gmail.com" }]
+requires-python = ">=3.10"
+dependencies = ["numpy>=2.2.6"]
+
+[build-system]
+requires = ["maturin>=1.9,<2.0"]
+build-backend = "maturin"
+
+[tool.maturin]
+python-source = "python"
+module-name = "rankmodels"
+include = ["python/rankmodels/*.pyi", "python/rankmodels/py.typed"]
+
+[dependency-groups]
+dev = ["pytest>=9.2.0"]

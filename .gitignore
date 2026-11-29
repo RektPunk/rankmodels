@@ -1,0 +1,7 @@
+/target
+/.venv/
+*.so
+.python-version
+__pycache__/
+.pytest_cache/
+.ruff_cache/
