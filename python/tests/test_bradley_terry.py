@@ -57,10 +57,10 @@ def test_abilities_and_standard_errors():
 
 def test_validation_errors():
     with pytest.raises(ValueError, match="at least one comparison"):
-        BradleyTerry().fit([])
+        BradleyTerry().fit([], [])
 
-    with pytest.raises(ValueError, match="y is required"):
-        BradleyTerry().fit([("a", "b")])
+    with pytest.raises(TypeError):
+        BradleyTerry().fit([("a", "b")])  # type: ignore[call-arg]
     with pytest.raises(ValueError, match="y must contain finite probabilities"):
         BradleyTerry().fit([("a", "b")], y=[1.5])
 

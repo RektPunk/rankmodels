@@ -15,7 +15,6 @@ from .constants import (
     MISSING_COMPARISONS,
     WEIGHTS_RANGE,
     Y_RANGE,
-    Y_REQUIRED,
 )
 from .rankmodels import (
     bradley_terry_fit,
@@ -43,9 +42,7 @@ def _vector(values: Sequence[float], name: str, length: int) -> list[float]:
     return result
 
 
-def _outcomes(values: Sequence[float] | None, length: int) -> list[float]:
-    if values is None:
-        raise ValueError(Y_REQUIRED)
+def _outcomes(values: Sequence[float], length: int) -> list[float]:
     result = _vector(values, "y", length)
     if any(not 0.0 <= value <= 1.0 for value in result):
         raise ValueError(Y_RANGE)
@@ -107,7 +104,7 @@ class BradleyTerry:
     def fit(
         self,
         comparisons: Sequence[Sequence[str]],
-        y: Sequence[float] | None = None,
+        y: Sequence[float],
         weights: Sequence[float] | None = None,
     ) -> Self:
         """Estimate player abilities from ``(first, second)`` comparisons."""
@@ -167,7 +164,7 @@ class BradleyTerry:
     def log_prob(
         self,
         comparisons: Sequence[Sequence[str]],
-        y: Sequence[float] | None = None,
+        y: Sequence[float],
         weights: Sequence[float] | None = None,
     ) -> NDArray[np.float64]:
         """Return each comparison's fitted weighted Bernoulli log probability."""
@@ -184,7 +181,7 @@ class BradleyTerry:
     def score(
         self,
         comparisons: Sequence[Sequence[str]],
-        y: Sequence[float] | None = None,
+        y: Sequence[float],
         weights: Sequence[float] | None = None,
     ) -> float:
         """Return the mean fitted log probability, including observation weights."""
