@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use rankmodels::bradley_terry::model::{BtDesign, FitOptions, fit_model, log_prob, predict};
+use rankmodels::bradley_terry::model::{BtDesign, FitOptions, fit, log_prob, predict};
 use rankmodels::bradley_terry::sampling::sample;
 
 fn make_design(
@@ -46,9 +46,11 @@ fn fit_recovers_ability_order() {
         .map(|(index, _)| if index % 5 == 0 { 0.0 } else { 1.0 })
         .collect();
     let weights = vec![1.0; rows.len()];
-    let (design, _, _) = make_design(&rows, &y, &weights);
-    let model = fit_model(&design, &FitOptions::default()).unwrap();
+    let (design, left, right) = make_design(&rows, &y, &weights);
+    let model = fit(&design, &FitOptions::default()).unwrap();
+    let terms = log_prob(&model.coefficients, &left, &right, &y, &weights).unwrap();
 
+    assert!((terms.iter().sum::<f64>() - model.log_likelihood).abs() < 1e-8);
     assert!(model.coefficients[0] > model.coefficients[1]);
     assert!(model.coefficients[1] > 0.0);
     assert_eq!(model.coef_names, vec!["player:a", "player:b"]);
@@ -63,7 +65,7 @@ fn predict_and_log_prob_match_logistic_terms() {
     let y = vec![1.0, 0.0, 1.0];
     let weights = vec![1.0, 2.0, 1.0];
     let (design, left, right) = make_design(&rows, &y, &weights);
-    let model = fit_model(&design, &FitOptions::default()).unwrap();
+    let model = fit(&design, &FitOptions::default()).unwrap();
 
     let probabilities = predict(&model.coefficients, &left, &right).unwrap();
     let terms = log_prob(&model.coefficients, &left, &right, &y, &weights).unwrap();
@@ -82,7 +84,7 @@ fn predict_and_log_prob_match_logistic_terms() {
 fn standard_errors_are_finite() {
     let rows = vec![("a", "b"), ("a", "b"), ("b", "c"), ("b", "c")];
     let (design, _, _) = make_design(&rows, &vec![1.0; rows.len()], &vec![1.0; rows.len()]);
-    let model = fit_model(&design, &FitOptions::default()).unwrap();
+    let model = fit(&design, &FitOptions::default()).unwrap();
 
     assert_eq!(model.std_errors.len(), model.coef_names.len());
     for &std_error in &model.std_errors {
@@ -100,20 +102,56 @@ fn rejects_invalid_inputs() {
         weights: Vec::new(),
         levels: vec!["a".to_string(), "b".to_string()],
     };
-    assert!(fit_model(&empty, &FitOptions::default()).is_err());
+    assert!(fit(&empty, &FitOptions::default()).is_err());
 
     let rows = vec![("a", "b")];
     let (mut design, _, _) = make_design(&rows, &[1.0], &[1.0]);
     design.y.push(1.0);
-    assert!(fit_model(&design, &FitOptions::default()).is_err());
+    assert!(fit(&design, &FitOptions::default()).is_err());
 
     let (mut design, _, _) = make_design(&rows, &[1.0], &[1.0]);
     design.y[0] = 1.5;
-    assert!(fit_model(&design, &FitOptions::default()).is_err());
+    assert!(fit(&design, &FitOptions::default()).is_err());
 
     let (mut design, _, _) = make_design(&rows, &[1.0], &[1.0]);
     design.left[0] = 2;
-    assert!(fit_model(&design, &FitOptions::default()).is_err());
+    assert!(fit(&design, &FitOptions::default()).is_err());
+
+    let duplicate = BtDesign {
+        left: vec![0],
+        right: vec![1],
+        y: vec![1.0],
+        weights: vec![1.0],
+        levels: vec!["a".to_string(), "a".to_string()],
+    };
+    assert!(fit(&duplicate, &FitOptions::default()).is_err());
+
+    let (design, left, right) = make_design(&rows, &[1.0], &[1.0]);
+    let model = fit(&design, &FitOptions::default()).unwrap();
+    assert!(predict(&model.coefficients, &[0], &[0]).is_err());
+    assert!(log_prob(&model.coefficients, &left, &right, &[1.5], &[1.0]).is_err());
+    assert!(log_prob(&model.coefficients, &left, &right, &[1.0], &[-1.0]).is_err());
+    assert!(predict(&[f64::NAN], &left, &right).is_err());
+    assert!(
+        fit(
+            &design,
+            &FitOptions {
+                tol: 0.0,
+                max_iter: 1
+            }
+        )
+        .is_err()
+    );
+    assert!(
+        fit(
+            &design,
+            &FitOptions {
+                tol: 1e-10,
+                max_iter: 0
+            }
+        )
+        .is_err()
+    );
 }
 
 #[test]

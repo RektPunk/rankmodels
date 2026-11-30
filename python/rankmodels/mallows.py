@@ -4,8 +4,15 @@ from typing import Self
 import numpy as np
 from numpy.typing import NDArray
 
+from .constants import (
+    DEFAULT_N_SAMPLES,
+    DEFAULT_SEED,
+    FIT_REQUIRED_EVALUATION,
+    FIT_REQUIRED_SAMPLING,
+    MISSING_RANKINGS,
+)
 from .rankmodels import mallows_fit, mallows_log_prob, mallows_sample
-from .utils import is_integer
+from .utils import check_fitted, mean_log_prob, ranking_rows, sample_args
 
 
 class Mallows:
@@ -28,7 +35,7 @@ class Mallows:
 
     def fit(self, rankings: Sequence[Sequence[str]]) -> Self:
         """Estimate the central ranking and dispersion from complete rankings."""
-        rows = [list(row) for row in rankings]
+        rows = ranking_rows(rankings)
         result = mallows_fit(rows)
         self.center = list(result.center)
         self.phi = float(result.phi)
@@ -42,34 +49,21 @@ class Mallows:
 
     def log_prob(self, rankings: Sequence[Sequence[str]]) -> NDArray[np.float64]:
         """Return each ranking's fitted log probability in the input order."""
-        if not self._fitted:
-            raise RuntimeError("fit must be called before evaluating rankings")
-
-        rows = [list(row) for row in rankings]
-
+        check_fitted(self._fitted, FIT_REQUIRED_EVALUATION)
+        rows = ranking_rows(rankings)
         return np.asarray(mallows_log_prob(rows, self.center, self.phi), dtype=float)
 
     def score(self, rankings: Sequence[Sequence[str]]) -> float:
         """Return mean log probability, following estimator score conventions."""
-        log_prob = self.log_prob(rankings)
-        if log_prob.size == 0:
-            raise ValueError("rankings must contain at least one ranking")
+        return mean_log_prob(self.log_prob(rankings), MISSING_RANKINGS)
 
-        return float(log_prob.mean())
-
-    def sample(self, n_samples: int = 1, *, seed: int = 42) -> list[list[str]]:
+    def sample(
+        self, n_samples: int = DEFAULT_N_SAMPLES, *, seed: int = DEFAULT_SEED
+    ) -> list[list[str]]:
         """Draw complete rankings from the fitted Mallows distribution."""
-        if not self._fitted:
-            raise RuntimeError("fit must be called before sampling rankings")
-        if not is_integer(n_samples) or n_samples < 0:
-            raise ValueError("n_samples must be a non-negative integer")
-        if not is_integer(seed):
-            raise TypeError("seed must be an integer")
-
-        if not 0 <= seed < 2**64:
-            raise ValueError("seed must be between 0 and 2**64 - 1")
-
+        check_fitted(self._fitted, FIT_REQUIRED_SAMPLING)
+        count, drawn_seed = sample_args(n_samples, seed)
         return [
             list(ranking)
-            for ranking in mallows_sample(self.center, self.phi, int(n_samples), seed)
+            for ranking in mallows_sample(self.center, self.phi, count, drawn_seed)
         ]

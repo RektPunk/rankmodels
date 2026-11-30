@@ -1,0 +1,93 @@
+use crate::constants::{
+    COMPLEMENT_TOL, EPS, MATCH_MATRIX_ITEMS, MATRIX_SQUARE, MIN_ITEMS, NEUTRAL_PROBABILITY,
+    PAIR_PROB_COMPLEMENTARY, PAIR_PROB_RANGE, SMOOTHING_COUNT, min_items_error,
+};
+use crate::ranking::{encode_against, encode_rankings, pairwise_wins};
+
+#[derive(Clone, Debug)]
+pub struct BabingtonSmithFit {
+    pub items: Vec<String>,
+    pub probabilities: Vec<Vec<f64>>,
+    pub n_rankings: usize,
+    pub log_likelihood: f64,
+}
+
+pub(crate) fn validate_probabilities(probabilities: &[Vec<f64>]) -> Result<(), String> {
+    let m = probabilities.len();
+    if m < MIN_ITEMS {
+        return Err(min_items_error("Babington-Smith"));
+    }
+    if probabilities.iter().any(|row| row.len() != m) {
+        return Err(MATRIX_SQUARE.to_string());
+    }
+    for (first, row) in probabilities.iter().enumerate() {
+        for (second, &value) in row.iter().enumerate() {
+            if !value.is_finite() || !(EPS..=1.0 - EPS).contains(&value) {
+                return Err(PAIR_PROB_RANGE.to_string());
+            }
+            if first != second
+                && (value + probabilities[second][first] - 1.0).abs() > COMPLEMENT_TOL
+            {
+                return Err(PAIR_PROB_COMPLEMENTARY.to_string());
+            }
+        }
+    }
+    Ok(())
+}
+
+pub fn fit(rankings: &[Vec<String>]) -> Result<BabingtonSmithFit, String> {
+    let (items, encoded) = encode_rankings(rankings, "Babington-Smith")?;
+    let m = items.len();
+    let wins = pairwise_wins(&encoded);
+    let total = encoded.len() as f64;
+    let mut probabilities = vec![vec![NEUTRAL_PROBABILITY; m]; m];
+    for first in 0..m {
+        for second in first + 1..m {
+            let estimate = (wins[first][second] as f64 + SMOOTHING_COUNT) / (total + 1.0);
+            probabilities[first][second] = estimate;
+            probabilities[second][first] = 1.0 - estimate;
+        }
+    }
+    let terms = log_prob_encoded(&encoded, &probabilities)?;
+    Ok(BabingtonSmithFit {
+        items,
+        probabilities,
+        n_rankings: encoded.len(),
+        log_likelihood: terms.into_iter().sum(),
+    })
+}
+
+fn log_prob_encoded(
+    encoded: &[Vec<usize>],
+    probabilities: &[Vec<f64>],
+) -> Result<Vec<f64>, String> {
+    validate_probabilities(probabilities)?;
+    Ok(encoded
+        .iter()
+        .map(|ranking| {
+            ranking
+                .iter()
+                .enumerate()
+                .map(|(position, &first)| {
+                    ranking
+                        .iter()
+                        .skip(position + 1)
+                        .map(|&second| probabilities[first][second].max(EPS).ln())
+                        .sum::<f64>()
+                })
+                .sum()
+        })
+        .collect())
+}
+
+pub fn log_prob(
+    rankings: &[Vec<String>],
+    items: &[String],
+    probabilities: &[Vec<f64>],
+) -> Result<Vec<f64>, String> {
+    if items.len() != probabilities.len() {
+        return Err(MATCH_MATRIX_ITEMS.to_string());
+    }
+    let encoded = encode_against(rankings, items)?;
+    log_prob_encoded(&encoded, probabilities)
+}

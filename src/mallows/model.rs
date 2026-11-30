@@ -1,7 +1,10 @@
 use std::cmp::Reverse;
-use std::collections::HashMap;
 
-use crate::mallows::common::{MAX_EXACT_ITEMS, MIN_ITEMS, log_partition, validate_ranking};
+use crate::constants::{
+    BISECTION_STEPS, DATA_START_ITEM_LIMIT, DATA_STARTS, MAX_EXACT_ITEMS, MAX_SWEEPS, MIN_ITEMS,
+    MIN_SWEEPS, PHI_RANGE, UNIFORM_PAIR_FACTOR, min_items_error,
+};
+use crate::ranking::{encode_one, encode_rankings, index_items, pairwise_wins};
 
 #[derive(Debug, PartialEq)]
 pub struct MallowsFit {
@@ -12,9 +15,9 @@ pub struct MallowsFit {
 }
 
 pub fn fit(rankings: &[Vec<String>]) -> Result<MallowsFit, String> {
-    let (items, encoded) = encode_rankings(rankings)?;
+    let (items, encoded) = encode_rankings(rankings, "Mallows")?;
     let n_items = items.len();
-    let wins = pairwise_wins(&encoded, n_items);
+    let wins = pairwise_wins(&encoded);
 
     let (center_indices, distance) = if n_items <= MAX_EXACT_ITEMS {
         exact_center(&wins)
@@ -37,17 +40,43 @@ pub fn fit(rankings: &[Vec<String>]) -> Result<MallowsFit, String> {
     })
 }
 
-fn pairwise_wins(encoded: &[Vec<usize>], n_items: usize) -> Vec<Vec<u64>> {
-    let mut wins = vec![vec![0_u64; n_items]; n_items];
-    for ranking in encoded {
-        for (position, &first) in ranking.iter().enumerate() {
-            for &second in ranking.iter().skip(position + 1) {
-                wins[first][second] += 1;
+pub fn log_prob(rankings: &[Vec<String>], center: &[String], phi: f64) -> Result<Vec<f64>, String> {
+    if !phi.is_finite() || !(0.0..=1.0).contains(&phi) {
+        return Err(PHI_RANGE.to_string());
+    }
+    if center.len() < MIN_ITEMS {
+        return Err(min_items_error("Mallows"));
+    }
+    let center_positions = index_items(center)?;
+    let log_z = log_partition(phi, center.len());
+    let mut probabilities = Vec::with_capacity(rankings.len());
+    for ranking in rankings {
+        let positions = encode_one(ranking, &center_positions)?;
+        let distance = kendall_distance_from_positions(&positions);
+        let log_probability = if phi == 0.0 {
+            if distance == 0 {
+                0.0
+            } else {
+                f64::NEG_INFINITY
             }
+        } else {
+            distance as f64 * phi.ln() - log_z
+        };
+        probabilities.push(log_probability);
+    }
+
+    Ok(probabilities)
+}
+
+fn kendall_distance_from_positions(positions: &[usize]) -> usize {
+    let mut distance = 0;
+    for i in 0..positions.len() {
+        for j in i + 1..positions.len() {
+            distance += usize::from(positions[i] > positions[j]);
         }
     }
 
-    wins
+    distance
 }
 
 fn exact_center(wins: &[Vec<u64>]) -> (Vec<usize>, u64) {
@@ -106,18 +135,18 @@ fn approximate_center(wins: &[Vec<u64>], encoded: &[Vec<usize>]) -> (Vec<usize>,
         wins_order(wins),
         greedy_order(wins),
     ];
-    if n_items <= 64 {
+    if n_items <= DATA_START_ITEM_LIMIT {
         let mut data_starts: Vec<(u64, Vec<usize>)> = encoded
             .iter()
             .map(|ranking| (objective(ranking, wins), ranking.clone()))
             .collect();
         data_starts.sort_by_key(|(cost, order)| (*cost, order.clone()));
-        for (_, order) in data_starts.into_iter().take(16) {
+        for (_, order) in data_starts.into_iter().take(DATA_STARTS) {
             starts.push(order);
         }
     }
 
-    let max_sweeps = 128.min(n_items.max(8));
+    let max_sweeps = MAX_SWEEPS.min(n_items.max(MIN_SWEEPS));
 
     let mut best_order = Vec::new();
     let mut best_cost = u64::MAX;
@@ -137,19 +166,13 @@ fn positional_borda(encoded: &[Vec<usize>], n_items: usize) -> Vec<usize> {
     let mut position_sums = vec![0_u64; n_items];
     for ranking in encoded {
         for (position, &item) in ranking.iter().enumerate() {
-            position_sums[position] += item as u64;
+            position_sums[item] += position as u64;
         }
     }
 
-    let mut positions: Vec<usize> = (0..n_items).collect();
-    positions.sort_by_key(|&position| (position_sums[position], position));
-
-    let mut center = vec![0_usize; n_items];
-    for (rank, &position) in positions.iter().enumerate() {
-        center[rank] = position;
-    }
-
-    center
+    let mut order: Vec<usize> = (0..n_items).collect();
+    order.sort_by_key(|&item| (position_sums[item], item));
+    order
 }
 
 fn wins_order(wins: &[Vec<u64>]) -> Vec<usize> {
@@ -262,43 +285,8 @@ fn improve_order(order: &mut Vec<usize>, wins: &[Vec<u64>], max_sweeps: usize) {
     }
 }
 
-fn encode_rankings(rankings: &[Vec<String>]) -> Result<(Vec<String>, Vec<Vec<usize>>), String> {
-    let first = rankings
-        .first()
-        .ok_or_else(|| "rankings must contain at least one ranking".to_string())?;
-    if first.len() < MIN_ITEMS {
-        return Err(format!(
-            "Kendall Mallows evaluation supports at least {MIN_ITEMS} items"
-        ));
-    }
-
-    let mut items = first.clone();
-    items.sort();
-    if items.windows(2).any(|pair| pair[0] == pair[1]) {
-        return Err("rankings must not contain duplicate items".to_string());
-    }
-    let item_index: HashMap<&str, usize> = items
-        .iter()
-        .enumerate()
-        .map(|(index, item)| (item.as_str(), index))
-        .collect();
-    let encoded = rankings
-        .iter()
-        .map(|ranking| {
-            validate_ranking(ranking, &item_index)?;
-
-            Ok(ranking
-                .iter()
-                .map(|item| item_index[item.as_str()])
-                .collect())
-        })
-        .collect::<Result<Vec<Vec<usize>>, String>>()?;
-
-    Ok((items, encoded))
-}
-
 fn estimate_phi(mean_distance: f64, n_items: usize) -> f64 {
-    let uniform_mean = (n_items * (n_items - 1)) as f64 / 4.0;
+    let uniform_mean = (n_items * (n_items - 1)) as f64 / UNIFORM_PAIR_FACTOR;
     if mean_distance >= uniform_mean {
         return 1.0;
     }
@@ -307,7 +295,7 @@ fn estimate_phi(mean_distance: f64, n_items: usize) -> f64 {
     }
     let mut lower = 0.0;
     let mut upper = 1.0;
-    for _ in 0..64 {
+    for _ in 0..BISECTION_STEPS {
         let midpoint = (lower + upper) / 2.0;
         if expected_distance(midpoint, n_items) < mean_distance {
             lower = midpoint;
@@ -347,4 +335,35 @@ fn log_likelihood(distance: u64, n_rankings: usize, n_items: usize, phi: f64) ->
     }
 
     distance as f64 * phi.ln() - n_rankings as f64 * log_partition(phi, n_items)
+}
+
+fn log_partition(phi: f64, n_items: usize) -> f64 {
+    let mut power = 1.0;
+    let mut sum = 1.0;
+    let mut total = 0.0;
+    for length in 1..=n_items {
+        if length > 1 {
+            power *= phi;
+            sum += power;
+        }
+        total += sum.ln();
+    }
+
+    total
+}
+
+#[cfg(test)]
+mod tests {
+    use super::positional_borda;
+
+    #[test]
+    fn positional_borda_orders_items_by_position_sum() {
+        // Item 2 is always first, item 0 second, item 1 last.
+        let rows = vec![vec![2, 0, 1], vec![2, 0, 1]];
+        assert_eq!(positional_borda(&rows, 3), vec![2, 0, 1]);
+
+        // Position sums: item 0 -> 1, item 1 -> 3, item 2 -> 5.
+        let rows = vec![vec![0, 1, 2], vec![0, 2, 1], vec![1, 0, 2]];
+        assert_eq!(positional_borda(&rows, 3), vec![0, 1, 2]);
+    }
 }

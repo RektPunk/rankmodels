@@ -4,7 +4,7 @@ version = "0.0.2"
 description = "Probabilistic ranking models and statistical methods."
 readme = "README.md"
 authors = [{ name = "RektPunk", email = "rektpunk@gmail.com" }]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = ["numpy>=2.2.6"]
 
 [build-system]

@@ -1,21 +1,20 @@
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-use crate::mallows::estimation::{MallowsFit, fit};
-use crate::mallows::probability::log_prob;
+use crate::mallows::model::{MallowsFit, fit, log_prob};
 use crate::mallows::sampling::sample;
 
 #[pyclass(name = "MallowsFit")]
 #[derive(Clone)]
 pub struct PyMallowsFit {
     #[pyo3(get)]
-    pub center: Vec<String>,
+    center: Vec<String>,
     #[pyo3(get)]
-    pub phi: f64,
+    phi: f64,
     #[pyo3(get)]
-    pub distance: u64,
+    distance: u64,
     #[pyo3(get)]
-    pub log_likelihood: f64,
+    log_likelihood: f64,
 }
 
 impl From<MallowsFit> for PyMallowsFit {

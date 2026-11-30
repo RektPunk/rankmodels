@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 class BradleyTerryFit:
     @property
     def coefficients(self) -> list[float]: ...
@@ -22,35 +24,92 @@ class MallowsFit:
     @property
     def log_likelihood(self) -> float: ...
 
+class PlackettLuceFit:
+    @property
+    def coefficients(self) -> list[float]: ...
+    @property
+    def coef_names(self) -> list[str]: ...
+    @property
+    def abilities(self) -> list[float]: ...
+    @property
+    def std_errors(self) -> list[float]: ...
+    @property
+    def items(self) -> list[str]: ...
+    @property
+    def log_likelihood(self) -> float: ...
+    @property
+    def converged(self) -> bool: ...
+
+class BabingtonSmithFit:
+    @property
+    def items(self) -> list[str]: ...
+    @property
+    def probabilities(self) -> list[list[float]]: ...
+    @property
+    def n_rankings(self) -> int: ...
+    @property
+    def log_likelihood(self) -> float: ...
+
 def bradley_terry_fit(
-    left: list[int],
-    right: list[int],
-    y: list[float],
-    weights: list[float],
-    levels: list[str],
+    left: Sequence[int],
+    right: Sequence[int],
+    y: Sequence[float],
+    weights: Sequence[float],
+    levels: Sequence[str],
     tol: float = 1e-10,
     max_iter: int = 100,
 ) -> BradleyTerryFit: ...
 def bradley_terry_predict(
-    coefficients: list[float], left: list[int], right: list[int]
+    coefficients: Sequence[float], left: Sequence[int], right: Sequence[int]
 ) -> list[float]: ...
 def bradley_terry_log_prob(
-    coefficients: list[float],
-    left: list[int],
-    right: list[int],
-    y: list[float],
-    weights: list[float],
+    coefficients: Sequence[float],
+    left: Sequence[int],
+    right: Sequence[int],
+    y: Sequence[float],
+    weights: Sequence[float],
 ) -> list[float]: ...
 def bradley_terry_sample(
-    abilities: list[float],
-    levels: list[str],
+    abilities: Sequence[float],
+    levels: Sequence[str],
     n_samples: int = 1,
     seed: int = 42,
 ) -> list[list[str]]: ...
-def mallows_fit(rankings: list[list[str]]) -> MallowsFit: ...
+def mallows_fit(rankings: Sequence[Sequence[str]]) -> MallowsFit: ...
 def mallows_log_prob(
-    rankings: list[list[str]], center: list[str], phi: float
+    rankings: Sequence[Sequence[str]], center: Sequence[str], phi: float
 ) -> list[float]: ...
 def mallows_sample(
-    center: list[str], phi: float, n_samples: int, seed: int
+    center: Sequence[str], phi: float, n_samples: int, seed: int
+) -> list[list[str]]: ...
+def plackett_luce_fit(
+    rankings: Sequence[Sequence[str]], tol: float = 1e-10, max_iter: int = 100
+) -> PlackettLuceFit: ...
+def plackett_luce_log_prob(
+    rankings: Sequence[Sequence[str]],
+    coefficients: Sequence[float],
+    items: Sequence[str],
+) -> list[float]: ...
+def plackett_luce_predict(
+    coefficients: Sequence[float], left: Sequence[int], right: Sequence[int]
+) -> list[float]: ...
+def plackett_luce_sample(
+    coefficients: Sequence[float],
+    items: Sequence[str],
+    n_samples: int = 1,
+    seed: int = 42,
+) -> list[list[str]]: ...
+def babington_smith_fit(
+    rankings: Sequence[Sequence[str]],
+) -> BabingtonSmithFit: ...
+def babington_smith_log_prob(
+    rankings: Sequence[Sequence[str]],
+    items: Sequence[str],
+    probabilities: Sequence[Sequence[float]],
+) -> list[float]: ...
+def babington_smith_sample(
+    items: Sequence[str],
+    probabilities: Sequence[Sequence[float]],
+    n_samples: int = 1,
+    seed: int = 42,
 ) -> list[list[str]]: ...

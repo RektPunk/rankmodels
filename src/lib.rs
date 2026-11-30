@@ -1,17 +1,38 @@
 use pyo3::prelude::*;
 
+pub mod babington_smith;
 pub mod bradley_terry;
+pub(crate) mod constants;
+pub(crate) mod linalg;
 pub mod mallows;
+pub(crate) mod numeric;
+pub mod plackett_luce;
+pub(crate) mod ranking;
 
+use babington_smith::python::{
+    PyBabingtonSmithFit, babington_smith_fit, babington_smith_log_prob, babington_smith_sample,
+};
 use bradley_terry::python::{
     PyBradleyTerryFit, bradley_terry_fit, bradley_terry_log_prob, bradley_terry_predict,
     bradley_terry_sample,
 };
-use mallows::python::{mallows_fit, mallows_log_prob, mallows_sample};
+use mallows::python::{PyMallowsFit, mallows_fit, mallows_log_prob, mallows_sample};
+use plackett_luce::python::{
+    PyPlackettLuceFit, plackett_luce_fit, plackett_luce_log_prob, plackett_luce_predict,
+    plackett_luce_sample,
+};
 
 #[pymodule]
 fn rankmodels(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyBradleyTerryFit>()?;
+    m.add_class::<PyMallowsFit>()?;
+    m.add_class::<PyPlackettLuceFit>()?;
+    m.add_class::<PyBabingtonSmithFit>()?;
+
+    m.add_function(wrap_pyfunction!(babington_smith_fit, m)?)?;
+    m.add_function(wrap_pyfunction!(babington_smith_log_prob, m)?)?;
+    m.add_function(wrap_pyfunction!(babington_smith_sample, m)?)?;
+
     m.add_function(wrap_pyfunction!(bradley_terry_fit, m)?)?;
     m.add_function(wrap_pyfunction!(bradley_terry_predict, m)?)?;
     m.add_function(wrap_pyfunction!(bradley_terry_log_prob, m)?)?;
@@ -20,5 +41,11 @@ fn rankmodels(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(mallows_fit, m)?)?;
     m.add_function(wrap_pyfunction!(mallows_log_prob, m)?)?;
     m.add_function(wrap_pyfunction!(mallows_sample, m)?)?;
+
+    m.add_function(wrap_pyfunction!(plackett_luce_fit, m)?)?;
+    m.add_function(wrap_pyfunction!(plackett_luce_log_prob, m)?)?;
+    m.add_function(wrap_pyfunction!(plackett_luce_predict, m)?)?;
+    m.add_function(wrap_pyfunction!(plackett_luce_sample, m)?)?;
+
     Ok(())
 }

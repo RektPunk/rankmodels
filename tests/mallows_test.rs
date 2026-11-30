@@ -1,5 +1,4 @@
-use rankmodels::mallows::estimation::fit;
-use rankmodels::mallows::probability::log_prob;
+use rankmodels::mallows::model::{fit, log_prob};
 use rankmodels::mallows::sampling::sample;
 
 fn rankings(rows: &[&[&str]]) -> Vec<Vec<String>> {
@@ -243,6 +242,23 @@ fn approximate_fit_reduces_kendall_distance_without_subset_dp() {
     assert_eq!(fit.center.len(), items.len());
     assert!(fit.distance > 0);
     assert!((0.0..=1.0).contains(&fit.phi));
+}
+
+#[test]
+fn approximate_fit_recovers_center_from_perturbed_rankings() {
+    let center: Vec<String> = (0..20).map(|index| format!("i{index:02}")).collect();
+    let data: Vec<Vec<String>> = (0..12)
+        .map(|offset| {
+            let mut ranking = center.clone();
+            for position in (offset % 5..19).step_by(5) {
+                ranking.swap(position, position + 1);
+            }
+            ranking
+        })
+        .collect();
+
+    let fit = fit(&data).unwrap();
+    assert_eq!(fit.center, center);
 }
 
 #[test]

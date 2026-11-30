@@ -145,3 +145,26 @@ def test_sample_rejects_invalid_arguments():
         model.sample(1, seed=cast(int, 1.5))
     with pytest.raises(ValueError, match="seed"):
         model.sample(1, seed=-1)
+
+
+def test_log_prob_rejects_empty_rankings():
+    model = Mallows().fit([["a", "b"], ["a", "b"]])
+
+    with pytest.raises(ValueError, match="at least one ranking"):
+        model.log_prob([])
+
+
+def test_non_string_items_are_coerced():
+    model = Mallows().fit([[1, 2], [1, 2]])
+
+    assert model.center == ["1", "2"]
+    assert model.log_prob([[1, 2]]).shape == (1,)
+
+
+def test_sample_rejects_boolean_arguments():
+    model = Mallows().fit([["a", "b"], ["a", "b"]])
+
+    with pytest.raises(ValueError, match="n_samples"):
+        model.sample(cast(int, True))
+    with pytest.raises(TypeError, match="seed"):
+        model.sample(1, seed=cast(int, False))

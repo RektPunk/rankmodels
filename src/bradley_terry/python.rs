@@ -1,28 +1,28 @@
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
-use crate::bradley_terry::model::{BtDesign, BtModel, FitOptions, fit_model, log_prob, predict};
+use crate::bradley_terry::model::{BradleyTerryFit, BtDesign, FitOptions, fit, log_prob, predict};
 use crate::bradley_terry::sampling::sample;
 
 #[pyclass(name = "BradleyTerryFit")]
 #[derive(Clone)]
 pub struct PyBradleyTerryFit {
     #[pyo3(get)]
-    pub coefficients: Vec<f64>,
+    coefficients: Vec<f64>,
     #[pyo3(get)]
-    pub coef_names: Vec<String>,
+    coef_names: Vec<String>,
     #[pyo3(get)]
-    pub std_errors: Vec<f64>,
+    std_errors: Vec<f64>,
     #[pyo3(get)]
-    pub levels: Vec<String>,
+    levels: Vec<String>,
     #[pyo3(get)]
-    pub log_likelihood: f64,
+    log_likelihood: f64,
     #[pyo3(get)]
-    pub converged: bool,
+    converged: bool,
 }
 
-impl From<BtModel> for PyBradleyTerryFit {
-    fn from(model: BtModel) -> Self {
+impl From<BradleyTerryFit> for PyBradleyTerryFit {
+    fn from(model: BradleyTerryFit) -> Self {
         Self {
             coefficients: model.coefficients,
             coef_names: model.coef_names,
@@ -55,7 +55,7 @@ pub fn bradley_terry_fit(
         levels,
     };
     let options = FitOptions { tol, max_iter };
-    py.detach(move || fit_model(&design, &options))
+    py.detach(move || fit(&design, &options))
         .map(PyBradleyTerryFit::from)
         .map_err(PyValueError::new_err)
 }

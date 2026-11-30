@@ -1,0 +1,106 @@
+use rankmodels::plackett_luce::model::{fit, log_prob, pairwise_probability};
+use rankmodels::plackett_luce::sampling::sample;
+
+fn rankings() -> Vec<Vec<String>> {
+    [
+        vec!["a", "b", "c"],
+        vec!["a", "b", "c"],
+        vec!["a", "c", "b"],
+        vec!["b", "a", "c"],
+    ]
+    .into_iter()
+    .map(|ranking| ranking.into_iter().map(str::to_string).collect())
+    .collect()
+}
+
+#[test]
+fn fit_log_prob_and_pairwise_probability_are_consistent() {
+    let rows = rankings();
+    let model = fit(&rows, 1e-10, 100).unwrap();
+
+    let terms = log_prob(&rows, &model.coefficients, &model.items).unwrap();
+    let sum: f64 = terms.iter().sum();
+    assert!((sum - model.log_likelihood).abs() < 1e-8);
+    assert!(model.coefficients[0] > 0.0);
+    assert_eq!(model.abilities, model.coefficients);
+    assert!(
+        model
+            .coef_names
+            .iter()
+            .all(|name| name.starts_with("item:"))
+    );
+
+    let probabilities = pairwise_probability(&model.coefficients, &[0, 2], &[1, 0]).unwrap();
+    assert!(probabilities[0] > 0.5);
+    assert!(probabilities[1] < 0.5);
+}
+
+#[test]
+fn rejects_invalid_rankings_and_coefficients() {
+    assert!(fit(&[], 1e-10, 100).is_err());
+    assert!(fit(&rankings(), 0.0, 100).is_err());
+    assert!(fit(&rankings(), 1e-10, 0).is_err());
+
+    let rows = rankings();
+    let model = fit(&rows, 1e-10, 100).unwrap();
+    assert!(log_prob(&rows, &[], &model.items).is_err());
+    let other = vec![vec!["a".to_string()], vec!["b".to_string()]];
+    assert!(log_prob(&other, &model.coefficients, &model.items).is_err());
+    assert!(pairwise_probability(&[f64::NAN], &[0], &[1]).is_err());
+}
+
+#[test]
+fn sampling_is_reproducible_and_complete() {
+    let model = fit(&rankings(), 1e-10, 100).unwrap();
+    let first = sample(&model.coefficients, &model.items, 5, 42).unwrap();
+    assert_eq!(
+        first,
+        sample(&model.coefficients, &model.items, 5, 42).unwrap()
+    );
+    for ranking in &first {
+        assert_eq!(ranking.len(), model.items.len());
+    }
+    assert!(sample(&model.coefficients, &model.items, 1, 1).is_ok());
+}
+
+#[test]
+fn log_prob_sums_to_log_likelihood() {
+    let rows = vec![
+        vec!["a".to_string(), "b".to_string(), "c".to_string()],
+        vec!["a".to_string(), "c".to_string(), "b".to_string()],
+        vec!["b".to_string(), "a".to_string(), "c".to_string()],
+    ];
+    let model = fit(&rows, 1e-10, 100).unwrap();
+    let terms = log_prob(&rows, &model.coefficients, &model.items).unwrap();
+    let sum: f64 = terms.iter().sum();
+    assert!((sum - model.log_likelihood).abs() < 1e-8);
+}
+
+#[test]
+fn recover_strongest_item() {
+    let rows = vec![
+        vec!["a".to_string(), "b".to_string()],
+        vec!["a".to_string(), "b".to_string()],
+        vec!["a".to_string(), "b".to_string()],
+        vec!["b".to_string(), "a".to_string()],
+    ];
+    let model = fit(&rows, 1e-10, 100).unwrap();
+    assert!(model.coefficients[0] > 0.0);
+    assert!(model.converged);
+}
+
+#[test]
+fn extreme_coefficients_stay_normalized() {
+    let coefficients = vec![100.0, 0.0];
+    let items = vec!["a".to_string(), "b".to_string(), "c".to_string()];
+    let rows = vec![vec!["a".to_string(), "b".to_string(), "c".to_string()]];
+
+    let terms = log_prob(&rows, &coefficients, &items).unwrap();
+    assert!(terms[0] <= 0.0);
+    assert!(terms[0].exp() <= 1.0 + 1e-10);
+
+    let stronger = pairwise_probability(&coefficients, &[0], &[2]).unwrap();
+    let weaker = pairwise_probability(&coefficients, &[2], &[0]).unwrap();
+    assert!((stronger[0] - 1.0).abs() < 1e-10);
+    assert!(weaker[0] < 1e-10);
+}

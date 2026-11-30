@@ -1,8 +1,7 @@
-use std::collections::HashSet;
-
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 
-use crate::mallows::common::MIN_ITEMS;
+use crate::constants::{MIN_ITEMS, PHI_RANGE, min_items_error};
+use crate::ranking::validate_unique;
 
 struct Fenwick {
     tree: Vec<usize>,
@@ -94,16 +93,13 @@ pub fn sample(
     seed: u64,
 ) -> Result<Vec<Vec<String>>, String> {
     if center.len() < MIN_ITEMS {
-        return Err("center must contain at least two items".to_string());
+        return Err(min_items_error("Mallows"));
     }
     if !phi.is_finite() || !(0.0..=1.0).contains(&phi) {
-        return Err("phi must be between 0 and 1".to_string());
+        return Err(PHI_RANGE.to_string());
     }
 
-    let mut seen = HashSet::new();
-    if center.iter().any(|item| !seen.insert(item.as_str())) {
-        return Err("center must contain unique items".to_string());
-    }
+    validate_unique(center)?;
 
     let mut rng = StdRng::seed_from_u64(seed);
     Ok((0..n_samples)

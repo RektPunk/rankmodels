@@ -25,6 +25,9 @@ def test_fit_recovers_ability_order():
     assert model.abilities["c"] == 0.0
     assert model.converged
     assert math.isfinite(model.log_likelihood)
+    assert model.log_likelihood == pytest.approx(
+        float(model.log_prob(_comparisons(), _outcomes(60)).sum())
+    )
     assert len(model.abilities) == 3
     assert len(model.coefficients) == 2
 
@@ -57,12 +60,23 @@ def test_validation_errors():
     with pytest.raises(ValueError, match="at least one comparison"):
         BradleyTerry().fit([])
 
-    with pytest.raises(ValueError, match="y values"):
+    with pytest.raises(ValueError, match="y is required"):
+        BradleyTerry().fit([("a", "b")])
+    with pytest.raises(ValueError, match="y must contain finite probabilities"):
         BradleyTerry().fit([("a", "b")], y=[1.5])
 
     model = BradleyTerry().fit(_comparisons(), _outcomes(60))
+    with pytest.raises(ValueError, match="y must contain finite probabilities"):
+        model.log_prob([("a", "b")], y=[1.5])
+    with pytest.raises(ValueError, match="weights must be finite"):
+        model.log_prob([("a", "b")], y=[1.0], weights=[-1.0])
     with pytest.raises(ValueError, match="unknown player"):
         model.predict([("a", "d")])
+
+    with pytest.raises(ValueError, match="cannot be compared with itself"):
+        BradleyTerry().fit([("1", 1)], [1.0])
+    with pytest.raises(ValueError, match="cannot be compared with itself"):
+        model.predict([("1", 1)])
 
     with pytest.raises(RuntimeError, match="fit must be called"):
         BradleyTerry().predict([("a", "b")])
@@ -114,3 +128,15 @@ def test_sampling_favours_stronger_player():
 
     winners = [ranking[0] for ranking in model.sample(200, seed=7)]
     assert winners.count("a") > winners.count("c")
+
+
+def test_native_fit_classes_are_exported():
+    from rankmodels import rankmodels as native
+
+    for name in (
+        "BradleyTerryFit",
+        "MallowsFit",
+        "PlackettLuceFit",
+        "BabingtonSmithFit",
+    ):
+        assert hasattr(native, name)

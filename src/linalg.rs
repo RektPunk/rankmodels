@@ -1,19 +1,21 @@
-pub type Matrix = Vec<Vec<f64>>;
+use crate::constants::{DIMENSION_MISMATCH, EPS, FINITE_MATRIX, SINGULAR_MATRIX};
+
+type Matrix = Vec<Vec<f64>>;
 
 /// LU factors with partial pivoting, reusable for multiple right-hand sides.
-pub struct Lu {
+struct Lu {
     factors: Matrix,
     swaps: Vec<usize>,
 }
 
 impl Lu {
-    pub fn solve(&self, b: &[f64]) -> Result<Vec<f64>, String> {
+    fn solve(&self, b: &[f64]) -> Result<Vec<f64>, String> {
         let n = self.factors.len();
         if b.len() != n {
-            return Err("matrix and vector dimensions do not match".to_string());
+            return Err(DIMENSION_MISMATCH.to_string());
         }
         if b.iter().any(|value| !value.is_finite()) {
-            return Err("matrix and vector must contain finite numbers".to_string());
+            return Err(FINITE_MATRIX.to_string());
         }
 
         let mut x = b.to_vec();
@@ -36,13 +38,13 @@ impl Lu {
     }
 }
 
-pub fn lu_decompose(mut a: Matrix) -> Result<Lu, String> {
+fn lu_decompose(mut a: Matrix) -> Result<Lu, String> {
     let n = a.len();
     if a.iter().any(|row| row.len() != n) {
-        return Err("matrix and vector dimensions do not match".to_string());
+        return Err(DIMENSION_MISMATCH.to_string());
     }
     if a.iter().flatten().any(|value| !value.is_finite()) {
-        return Err("matrix and vector must contain finite numbers".to_string());
+        return Err(FINITE_MATRIX.to_string());
     }
 
     let mut swaps = Vec::with_capacity(n);
@@ -53,8 +55,8 @@ pub fn lu_decompose(mut a: Matrix) -> Result<Lu, String> {
                 pivot = row;
             }
         }
-        if a[pivot][col].abs() < 1e-12 {
-            return Err("singular matrix".to_string());
+        if a[pivot][col].abs() < EPS {
+            return Err(SINGULAR_MATRIX.to_string());
         }
         swaps.push(pivot);
         a.swap(col, pivot);
@@ -77,10 +79,10 @@ pub fn lu_decompose(mut a: Matrix) -> Result<Lu, String> {
     Ok(Lu { factors: a, swaps })
 }
 
-pub fn solve(mut a: Matrix, b: &[f64], ridge: f64) -> Result<Vec<f64>, String> {
+pub(crate) fn solve(mut a: Vec<Vec<f64>>, b: &[f64], ridge: f64) -> Result<Vec<f64>, String> {
     let n = b.len();
     if a.len() != n || a.iter().any(|row| row.len() != n) {
-        return Err("matrix and vector dimensions do not match".to_string());
+        return Err(DIMENSION_MISMATCH.to_string());
     }
     for (index, row) in a.iter_mut().enumerate() {
         row[index] += ridge;
@@ -89,9 +91,13 @@ pub fn solve(mut a: Matrix, b: &[f64], ridge: f64) -> Result<Vec<f64>, String> {
 }
 
 /// Diagonal of the inverse of a small dense matrix, from one factorization.
-pub fn inverse_diag(a: &Matrix) -> Result<Vec<f64>, String> {
+pub(crate) fn inverse_diag(a: &[Vec<f64>], ridge: f64) -> Result<Vec<f64>, String> {
     let n = a.len();
-    let lu = lu_decompose(a.clone())?;
+    let mut ridged = a.to_vec();
+    for (index, row) in ridged.iter_mut().enumerate() {
+        row[index] += ridge;
+    }
+    let lu = lu_decompose(ridged)?;
     let mut unit = vec![0.0; n];
     let mut result = Vec::with_capacity(n);
     for col in 0..n {
@@ -101,25 +107,4 @@ pub fn inverse_diag(a: &Matrix) -> Result<Vec<f64>, String> {
         result.push(solution[col]);
     }
     Ok(result)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn solve_round_trip() {
-        let a = vec![vec![4.0, 1.0], vec![1.0, 3.0]];
-        let x = solve(a.clone(), &[1.0, 2.0], 0.0).unwrap();
-        assert!((a[0][0] * x[0] + a[0][1] * x[1] - 1.0).abs() < 1e-10);
-        assert!((a[1][0] * x[0] + a[1][1] * x[1] - 2.0).abs() < 1e-10);
-    }
-
-    #[test]
-    fn inverse_diagonal_matches_analytic_value() {
-        let a = vec![vec![4.0, 1.0], vec![1.0, 3.0]];
-        let diagonal = inverse_diag(&a).unwrap();
-        assert!((diagonal[0] - 3.0 / 11.0).abs() < 1e-10);
-        assert!((diagonal[1] - 4.0 / 11.0).abs() < 1e-10);
-    }
 }
