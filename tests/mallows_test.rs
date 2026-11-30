@@ -1,5 +1,6 @@
 use rankmodels::mallows::estimation::fit;
 use rankmodels::mallows::probability::log_prob;
+use rankmodels::mallows::sampling::sample;
 
 fn rankings(rows: &[&[&str]]) -> Vec<Vec<String>> {
     rows.iter()
@@ -242,4 +243,65 @@ fn approximate_fit_reduces_kendall_distance_without_subset_dp() {
     assert_eq!(fit.center.len(), items.len());
     assert!(fit.distance > 0);
     assert!((0.0..=1.0).contains(&fit.phi));
+}
+
+#[test]
+fn sampling_is_reproducible_and_returns_complete_rankings() {
+    let center = rankings(&[&["a", "b", "c"]])[0].clone();
+    let first = sample(&center, 0.5, 20, 42).unwrap();
+    let second = sample(&center, 0.5, 20, 42).unwrap();
+
+    assert_eq!(first, second);
+    assert_eq!(first.len(), 20);
+    for ranking in first {
+        let unique: std::collections::HashSet<_> = ranking.iter().collect();
+        assert_eq!(ranking.len(), center.len());
+        assert_eq!(unique.len(), center.len());
+    }
+}
+
+#[test]
+fn zero_phi_sampling_returns_the_center() {
+    let center = rankings(&[&["c", "a", "b"]])[0].clone();
+    let draws = sample(&center, 0.0, 10, 7).unwrap();
+
+    assert!(draws.iter().all(|ranking| ranking == &center));
+}
+
+#[test]
+fn sampling_distribution_matches_the_fitted_likelihood() {
+    let center = rankings(&[&["c", "a", "b"]])[0].clone();
+    let mut all = Vec::new();
+    permutations(&mut center.clone(), 0, &mut all);
+
+    let draws = sample(&center, 0.5, 60_000, 11).unwrap();
+    let mut counts = vec![0_u64; all.len()];
+    for draw in draws {
+        let index = all.iter().position(|ranking| ranking == &draw).unwrap();
+        counts[index] += 1;
+    }
+    assert_eq!(counts.iter().sum::<u64>(), 60_000);
+
+    let probabilities = log_prob(&all, &center, 0.5).unwrap();
+    for (count, log_probability) in counts.iter().zip(probabilities) {
+        let expected = log_probability.exp();
+        let observed = *count as f64 / 60_000.0;
+        assert!(
+            (observed - expected).abs() < 0.01,
+            "expected={expected}, observed={observed}"
+        );
+    }
+}
+
+#[test]
+fn sampling_rejects_invalid_arguments() {
+    let center = rankings(&[&["a", "b"]])[0].clone();
+    let duplicate = rankings(&[&["a", "a"]])[0].clone();
+
+    assert!(sample(&[], 0.5, 1, 0).is_err());
+    assert!(sample(&duplicate, 0.5, 1, 0).is_err());
+    for phi in [-0.1, 1.1, f64::NAN, f64::INFINITY] {
+        assert!(sample(&center, phi, 1, 0).is_err());
+    }
+    assert!(sample(&center, 0.5, 0, 0).unwrap().is_empty());
 }

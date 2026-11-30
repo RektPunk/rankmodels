@@ -3,6 +3,7 @@ use pyo3::prelude::*;
 
 use crate::mallows::estimation::{MallowsFit, fit};
 use crate::mallows::probability::log_prob;
+use crate::mallows::sampling::sample;
 
 #[pyclass(name = "MallowsFit")]
 #[derive(Clone)]
@@ -45,5 +46,17 @@ pub fn mallows_log_prob(
     phi: f64,
 ) -> PyResult<Vec<f64>> {
     py.detach(move || log_prob(&rankings, &center, phi))
+        .map_err(PyValueError::new_err)
+}
+
+#[pyfunction]
+pub fn mallows_sample(
+    py: Python<'_>,
+    center: Vec<String>,
+    phi: f64,
+    n_samples: usize,
+    seed: u64,
+) -> PyResult<Vec<Vec<String>>> {
+    py.detach(move || sample(&center, phi, n_samples, seed))
         .map_err(PyValueError::new_err)
 }

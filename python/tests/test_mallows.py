@@ -1,4 +1,7 @@
 import math
+from collections import Counter
+from itertools import permutations
+from typing import cast
 
 import numpy as np
 import pytest
@@ -88,3 +91,57 @@ def test_fit_supports_more_than_exact_item_limit():
     assert model.distance == 0
     assert model.n_items == 21
     np.testing.assert_array_equal(model.log_prob([ranking]), [0.0])
+
+
+def test_sample_is_reproducible_and_returns_complete_rankings():
+    model = Mallows().fit([["a", "b", "c"], ["a", "b", "c"], ["b", "a", "c"]])
+
+    first = model.sample(20, seed=42)
+    second = model.sample(20, seed=42)
+
+    assert first == second
+    assert len(first) == 20
+    for ranking in first:
+        assert sorted(ranking) == ["a", "b", "c"]
+
+
+def test_zero_phi_sampling_returns_the_center():
+    model = Mallows().fit([["c", "a", "b"], ["c", "a", "b"]])
+
+    draws = model.sample(10, seed=7)
+
+    assert draws == [["c", "a", "b"]] * 10
+
+
+def test_sample_distribution_matches_the_fitted_likelihood():
+    perms = list(permutations(["a", "b", "c"]))
+    distances = [0, 1, 1, 2, 2, 3]
+    counts_by_distance = [8, 4, 2, 1]
+    data = [
+        list(perm)
+        for perm, distance in zip(perms, distances, strict=True)
+        for _ in range(counts_by_distance[distance])
+    ]
+    model = Mallows().fit(data)
+    assert model.phi == pytest.approx(0.5)
+
+    draws = model.sample(30_000, seed=11)
+    observed = Counter(map(tuple, draws))
+    expected = np.exp(model.log_prob([list(perm) for perm in perms]))
+
+    assert sum(observed.values()) == 30_000
+    for perm, probability in zip(perms, expected, strict=True):
+        assert abs(observed[perm] / 30_000 - probability) < 0.015
+
+
+def test_sample_rejects_invalid_arguments():
+    model = Mallows().fit([["a", "b"], ["a", "b"]])
+
+    with pytest.raises(RuntimeError, match="fit must be called"):
+        Mallows().sample()
+    with pytest.raises(ValueError, match="n_samples"):
+        model.sample(-1)
+    with pytest.raises(TypeError, match="seed"):
+        model.sample(1, seed=cast(int, 1.5))
+    with pytest.raises(ValueError, match="seed"):
+        model.sample(1, seed=-1)
