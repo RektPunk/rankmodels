@@ -205,3 +205,41 @@ fn rejects_invalid_center() {
     let duplicate = rankings(&[&["a", "a"]])[0].clone();
     assert!(log_prob(&data, &duplicate, 0.5).is_err());
 }
+
+#[test]
+fn fit_supports_more_than_exact_item_limit() {
+    let items: Vec<String> = (0..21).map(|index| format!("i{index:02}")).collect();
+    let data = vec![items.clone(); 3];
+
+    let fit = fit(&data).unwrap();
+    assert_eq!(fit.center, items);
+    assert_eq!(fit.distance, 0);
+    assert_eq!(fit.phi, 0.0);
+    let probabilities = log_prob(&data, &fit.center, fit.phi).unwrap();
+    assert!(probabilities.iter().all(|value| *value == 0.0));
+}
+
+#[test]
+fn small_rankings_recover_consensus() {
+    let data = rankings(&[&["a", "b", "c"], &["a", "b", "c"], &["b", "a", "c"]]);
+    let fit = fit(&data).unwrap();
+
+    assert_eq!(fit.center, vec!["a", "b", "c"]);
+    assert_eq!(fit.distance, 1);
+}
+
+#[test]
+fn approximate_fit_reduces_kendall_distance_without_subset_dp() {
+    let items: Vec<String> = (0..30).map(|index| format!("i{index:02}")).collect();
+    let mut data = Vec::new();
+    for offset in 0..8 {
+        let mut ranking = items.clone();
+        ranking.rotate_left(offset * 3);
+        data.push(ranking);
+    }
+
+    let fit = fit(&data).unwrap();
+    assert_eq!(fit.center.len(), items.len());
+    assert!(fit.distance > 0);
+    assert!((0.0..=1.0).contains(&fit.phi));
+}

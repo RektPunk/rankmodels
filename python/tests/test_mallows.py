@@ -72,7 +72,19 @@ def test_log_prob_requires_a_fitted_model():
         Mallows().log_prob([["a", "b"]])
 
 
-def test_fit_rejects_more_items_than_exact_solver_supports():
-    ranking = [f"item-{i}" for i in range(19)]
-    with pytest.raises(ValueError, match="at most 18 items"):
-        Mallows().fit([ranking])
+def test_fit_recovers_small_consensus():
+    rankings = [["a", "b", "c"], ["a", "b", "c"], ["b", "a", "c"]]
+    model = Mallows().fit(rankings)
+
+    assert model.center == ["a", "b", "c"]
+    assert model.distance == 1
+
+
+def test_fit_supports_more_than_exact_item_limit():
+    ranking = [f"item-{i:02d}" for i in range(21)]
+    model = Mallows().fit([ranking] * 3)
+
+    assert model.center == ranking
+    assert model.distance == 0
+    assert model.n_items == 21
+    np.testing.assert_array_equal(model.log_prob([ranking]), [0.0])

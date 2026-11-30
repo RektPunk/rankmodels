@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-pub const MAX_EXACT_ITEMS: usize = 18;
-pub const MIN_EXACT_ITEMS: usize = 2;
+pub const MAX_EXACT_ITEMS: usize = 20;
+pub const MIN_ITEMS: usize = 2;
 
 pub fn validate_ranking(ranking: &[String], items: &HashMap<&str, usize>) -> Result<(), String> {
     if ranking.len() != items.len() {
@@ -22,16 +22,16 @@ pub fn validate_ranking(ranking: &[String], items: &HashMap<&str, usize>) -> Res
 }
 
 pub fn log_partition(phi: f64, n_items: usize) -> f64 {
-    (1..=n_items)
-        .map(|length| {
-            let mut power = 1.0;
-            let mut sum = 1.0;
-            for _ in 1..length {
-                power *= phi;
-                sum += power;
-            }
+    let mut power = 1.0;
+    let mut sum = 1.0;
+    let mut total = 0.0;
+    for length in 1..=n_items {
+        if length > 1 {
+            power *= phi;
+            sum += power;
+        }
+        total += sum.ln();
+    }
 
-            sum.ln()
-        })
-        .sum()
+    total
 }

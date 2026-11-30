@@ -1,19 +1,14 @@
 use std::collections::HashMap;
 
-use crate::mallows::common::{MAX_EXACT_ITEMS, MIN_EXACT_ITEMS, log_partition, validate_ranking};
+use crate::mallows::common::{MIN_ITEMS, log_partition, validate_ranking};
 
 pub fn log_prob(rankings: &[Vec<String>], center: &[String], phi: f64) -> Result<Vec<f64>, String> {
     if !phi.is_finite() || !(0.0..=1.0).contains(&phi) {
         return Err("phi must be a finite number in [0, 1]".to_string());
     }
-    if center.len() < MIN_EXACT_ITEMS {
+    if center.len() < MIN_ITEMS {
         return Err(format!(
-            "exact Kendall Mallows evaluation supports at least {MIN_EXACT_ITEMS} items"
-        ));
-    }
-    if center.len() > MAX_EXACT_ITEMS {
-        return Err(format!(
-            "exact Kendall Mallows evaluation supports at most {MAX_EXACT_ITEMS} items"
+            "Kendall Mallows evaluation supports at least {MIN_ITEMS} items"
         ));
     }
     let mut center_positions = HashMap::with_capacity(center.len());
