@@ -21,13 +21,6 @@ from .utils import check_fitted, mean_log_prob, ranking_rows, sample_args
 
 
 class BabingtonSmith:
-    """Babington-Smith model with one independent probability per item pair.
-
-    ``log_prob`` returns the unnormalized pairwise log weight. ``sample`` draws
-    from the corresponding normalized distribution: exact subset DP for small
-    item sets and adjacent-swap MCMC for larger ones.
-    """
-
     items: list[str]
     probabilities: dict[tuple[str, str], float]
     log_likelihood: float

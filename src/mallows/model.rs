@@ -83,7 +83,7 @@ fn kendall_distance_from_positions(positions: &[usize]) -> usize {
         let mut index = position + 1;
         while index < tree.len() {
             tree[index] += 1;
-            index += index & index.wrapping_neg();
+            index += index & index.isolate_lowest_one();
         }
     }
 

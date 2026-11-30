@@ -32,8 +32,6 @@ from .utils import (
 
 
 class PlackettLuce:
-    """Plackett-Luce model fitted from complete rankings."""
-
     coefficients: dict[str, float]
     abilities: dict[str, float]
     ability_se: dict[str, float]
