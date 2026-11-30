@@ -1,5 +1,3 @@
-from typing import cast
-
 import numpy as np
 import pytest
 from rankmodels import PlackettLuce
@@ -74,7 +72,7 @@ def test_validation_errors():
     with pytest.raises(ValueError, match="n_samples"):
         model.sample(-1)
     with pytest.raises(TypeError, match="seed must be an integer"):
-        model.sample(1, seed=cast(int, 1.5))
+        model.sample(1, seed=1.5)  # type: ignore[arg-type]
 
 
 def test_sampling_is_reproducible_and_complete():
@@ -97,8 +95,8 @@ def test_sampling_favours_stronger_item():
 
 
 def test_non_string_items_are_coerced():
-    model = PlackettLuce().fit([[1, 2], [1, 2], [2, 1]])
+    model = PlackettLuce().fit([[1, 2], [1, 2], [2, 1]])  # type: ignore[arg-type]
 
     assert model.items == ["1", "2"]
     assert set(model.coefficients) <= {"item:1"}
-    assert model.predict([(1, 2)]).shape == (1,)
+    assert model.predict([(1, 2)]).shape == (1,)  # type: ignore[arg-type]

@@ -17,8 +17,6 @@ pub struct PlackettLuceFit {
     pub converged: bool,
 }
 
-/// Read a coefficient with the baseline (`index == beta.len()`) at zero.
-/// Clamping happens once here so every probability computation agrees.
 fn coefficient(beta: &[f64], index: usize) -> f64 {
     beta.get(index)
         .copied()
@@ -37,37 +35,47 @@ fn information_and_gradient(
 ) -> (Vec<Vec<f64>>, Vec<f64>) {
     let mut information = vec![vec![0.0; p]; p];
     let mut gradient = vec![0.0; p];
+    let weights: Vec<f64> = (0..=p).map(|item| weight(beta, item)).collect();
+    let n_items = weights.len();
+    let mut inverse_denominators = vec![0.0; n_items];
+    let mut cumulative_inverse = vec![0.0; n_items];
+    let mut cumulative_inverse_squared = vec![0.0; n_items];
 
     for ranking in encoded {
-        let mut probabilities = vec![0.0; ranking.len()];
         let mut denominator = 0.0;
         for position in (0..ranking.len()).rev() {
-            let chosen = ranking[position];
-            let current = weight(beta, chosen);
-            let previous = denominator;
-            denominator += current;
-            for &item in ranking.iter().skip(position + 1) {
-                probabilities[item] *= previous / denominator;
-            }
-            probabilities[chosen] = current / denominator;
+            denominator += weights[ranking[position]];
+            inverse_denominators[position] = denominator.recip();
+        }
 
-            let suffix = &ranking[position..];
-            for (offset, &first) in suffix.iter().enumerate() {
-                if first < p {
-                    let probability = probabilities[first];
-                    gradient[first] += if first == chosen {
-                        1.0 - probability
-                    } else {
-                        -probability
-                    };
-                    information[first][first] += probability * (1.0 - probability);
-                }
-                for &second in suffix.iter().skip(offset + 1) {
-                    if first < p && second < p {
-                        let cross = probabilities[first] * probabilities[second];
-                        information[first][second] -= cross;
-                        information[second][first] -= cross;
-                    }
+        let mut inverse_sum = 0.0;
+        let mut inverse_square_sum = 0.0;
+        for (position, &item) in ranking.iter().enumerate() {
+            let inverse = inverse_denominators[position];
+            inverse_sum += inverse;
+            inverse_square_sum += inverse * inverse;
+            cumulative_inverse[position] = inverse_sum;
+            cumulative_inverse_squared[position] = inverse_square_sum;
+
+            if item < p {
+                let item_weight = weights[item];
+                gradient[item] += 1.0 - item_weight * inverse_sum;
+                information[item][item] +=
+                    item_weight * inverse_sum - item_weight * item_weight * inverse_square_sum;
+            }
+        }
+
+        for first_position in 0..ranking.len() {
+            let first = ranking[first_position];
+            if first >= p {
+                continue;
+            }
+            for &second in ranking.iter().skip(first_position + 1) {
+                if second < p {
+                    let inverse_square_sum = cumulative_inverse_squared[first_position];
+                    let cross = weights[first] * inverse_square_sum * weights[second];
+                    information[first][second] -= cross;
+                    information[second][first] -= cross;
                 }
             }
         }
@@ -116,6 +124,7 @@ pub fn fit(rankings: &[Vec<String>], tol: f64, max_iter: usize) -> Result<Placke
             .zip(&beta)
             .map(|(&new, &old)| (new - old).abs())
             .fold(0.0_f64, f64::max);
+
         beta = next;
         if delta < tol {
             converged = true;

@@ -69,10 +69,21 @@ pub fn log_prob(rankings: &[Vec<String>], center: &[String], phi: f64) -> Result
 }
 
 fn kendall_distance_from_positions(positions: &[usize]) -> usize {
+    let mut tree = vec![0_usize; positions.len() + 1];
     let mut distance = 0;
-    for i in 0..positions.len() {
-        for j in i + 1..positions.len() {
-            distance += usize::from(positions[i] > positions[j]);
+    for (seen, &position) in positions.iter().enumerate() {
+        let mut prefix_count = 0;
+        let mut index = position + 1;
+        while index > 0 {
+            prefix_count += tree[index];
+            index &= index - 1;
+        }
+        distance += seen - prefix_count;
+
+        let mut index = position + 1;
+        while index < tree.len() {
+            tree[index] += 1;
+            index += index & index.wrapping_neg();
         }
     }
 
@@ -235,25 +246,23 @@ fn best_insertion(order: &[usize], wins: &[Vec<u64>]) -> Option<(u64, usize, usi
 
     for from in 0..n_items {
         let item = order[from];
-        let rest: Vec<usize> = order
+        let mut suffix = 0_u64;
+        for (index, &placed) in order.iter().enumerate() {
+            if index != from {
+                suffix += wins[placed][item];
+            }
+        }
+        let current = order[..from]
             .iter()
-            .enumerate()
-            .filter(|(index, _)| *index != from)
-            .map(|(_, &other)| other)
-            .collect();
-
-        let mut prefix = vec![0_u64; rest.len() + 1];
-        for (position, &placed) in rest.iter().enumerate() {
-            prefix[position + 1] = prefix[position] + wins[item][placed];
-        }
-        let mut suffix = vec![0_u64; rest.len() + 1];
-        for position in (0..rest.len()).rev() {
-            suffix[position] = suffix[position + 1] + wins[rest[position]][item];
-        }
-
-        let current = prefix[from] + suffix[from];
-        for position in 0..=rest.len() {
-            let candidate = prefix[position] + suffix[position];
+            .map(|&placed| wins[item][placed])
+            .sum::<u64>()
+            + order[from + 1..]
+                .iter()
+                .map(|&placed| wins[placed][item])
+                .sum::<u64>();
+        let mut prefix = 0_u64;
+        for position in 0..n_items {
+            let candidate = prefix + suffix;
             if candidate < current {
                 let delta = current - candidate;
                 let key = (from, position);
@@ -266,6 +275,11 @@ fn best_insertion(order: &[usize], wins: &[Vec<u64>]) -> Option<(u64, usize, usi
                 if better {
                     best = Some((delta, from, position));
                 }
+            }
+            if position + 1 < n_items {
+                let placed = order[position + usize::from(position >= from)];
+                prefix += wins[item][placed];
+                suffix -= wins[placed][item];
             }
         }
     }

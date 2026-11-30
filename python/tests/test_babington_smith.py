@@ -1,5 +1,3 @@
-from typing import cast
-
 import numpy as np
 import pytest
 from rankmodels import BabingtonSmith
@@ -66,7 +64,7 @@ def test_validation_errors():
     with pytest.raises(ValueError, match="n_samples"):
         model.sample(-1)
     with pytest.raises(TypeError, match="seed must be an integer"):
-        model.sample(1, seed=cast(int, 1.5))
+        model.sample(1, seed=1.5)  # type: ignore[arg-type]
 
 
 def test_native_log_prob_rejects_mismatched_probability_matrix():
@@ -107,7 +105,7 @@ def test_large_item_set_uses_mcmc_sampling():
 
 
 def test_non_string_items_are_coerced():
-    model = BabingtonSmith().fit([[1, 2], [1, 2], [2, 1]])
+    model = BabingtonSmith().fit([[1, 2], [1, 2], [2, 1]])  # type: ignore[arg-type]
 
     assert model.items == ["1", "2"]
     assert set(model.probabilities) == {("1", "2")}

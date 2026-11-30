@@ -1,5 +1,4 @@
 import math
-from typing import cast
 
 import numpy as np
 import pytest
@@ -74,9 +73,9 @@ def test_validation_errors():
         model.predict([("a", "d")])
 
     with pytest.raises(ValueError, match="cannot be compared with itself"):
-        BradleyTerry().fit([("1", 1)], [1.0])
+        BradleyTerry().fit([("1", 1)], [1.0])  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="cannot be compared with itself"):
-        model.predict([("1", 1)])
+        model.predict([("1", 1)])  # type: ignore[arg-type]
 
     with pytest.raises(RuntimeError, match="fit must be called"):
         BradleyTerry().predict([("a", "b")])
@@ -117,7 +116,7 @@ def test_sampling_rejects_invalid_arguments():
         model.sample(-1)
 
     with pytest.raises(TypeError, match="seed must be an integer"):
-        model.sample(seed=cast(int, 1.5))
+        model.sample(seed=1.5)  # type: ignore[arg-type]
 
     with pytest.raises(ValueError, match="seed must be between"):
         model.sample(seed=2**64)

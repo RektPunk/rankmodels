@@ -142,7 +142,7 @@ def test_sample_rejects_invalid_arguments():
     with pytest.raises(ValueError, match="n_samples"):
         model.sample(-1)
     with pytest.raises(TypeError, match="seed"):
-        model.sample(1, seed=cast(int, 1.5))
+        model.sample(1, seed=1.5)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="seed"):
         model.sample(1, seed=-1)
 
@@ -155,10 +155,10 @@ def test_log_prob_rejects_empty_rankings():
 
 
 def test_non_string_items_are_coerced():
-    model = Mallows().fit([[1, 2], [1, 2]])
+    model = Mallows().fit([[1, 2], [1, 2]])  # type: ignore[arg-type]
 
     assert model.center == ["1", "2"]
-    assert model.log_prob([[1, 2]]).shape == (1,)
+    assert model.log_prob([[1, 2]]).shape == (1,)  # type: ignore[arg-type]
 
 
 def test_sample_rejects_boolean_arguments():
