@@ -5,6 +5,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from .rankmodels import mallows_fit, mallows_log_prob, mallows_sample
+from .utils import is_integer
 
 
 class Mallows:
@@ -14,8 +15,15 @@ class Mallows:
     log_likelihood: float
     n_items: int
     n_rankings: int
+    _fitted: bool
 
     def __init__(self) -> None:
+        self.center = []
+        self.phi = float("nan")
+        self.distance = 0
+        self.log_likelihood = float("nan")
+        self.n_items = 0
+        self.n_rankings = 0
         self._fitted = False
 
     def fit(self, rankings: Sequence[Sequence[str]]) -> Self:
@@ -53,9 +61,9 @@ class Mallows:
         """Draw complete rankings from the fitted Mallows distribution."""
         if not self._fitted:
             raise RuntimeError("fit must be called before sampling rankings")
-        if not isinstance(n_samples, (int, np.integer)) or n_samples < 0:
+        if not is_integer(n_samples) or n_samples < 0:
             raise ValueError("n_samples must be a non-negative integer")
-        if not isinstance(seed, (int, np.integer)):
+        if not is_integer(seed):
             raise TypeError("seed must be an integer")
 
         if not 0 <= seed < 2**64:

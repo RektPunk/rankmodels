@@ -1,0 +1,56 @@
+class BradleyTerryFit:
+    @property
+    def coefficients(self) -> list[float]: ...
+    @property
+    def coef_names(self) -> list[str]: ...
+    @property
+    def std_errors(self) -> list[float]: ...
+    @property
+    def levels(self) -> list[str]: ...
+    @property
+    def log_likelihood(self) -> float: ...
+    @property
+    def converged(self) -> bool: ...
+
+class MallowsFit:
+    @property
+    def center(self) -> list[str]: ...
+    @property
+    def phi(self) -> float: ...
+    @property
+    def distance(self) -> int: ...
+    @property
+    def log_likelihood(self) -> float: ...
+
+def bradley_terry_fit(
+    left: list[int],
+    right: list[int],
+    y: list[float],
+    weights: list[float],
+    levels: list[str],
+    tol: float = 1e-10,
+    max_iter: int = 100,
+) -> BradleyTerryFit: ...
+def bradley_terry_predict(
+    coefficients: list[float], left: list[int], right: list[int]
+) -> list[float]: ...
+def bradley_terry_log_prob(
+    coefficients: list[float],
+    left: list[int],
+    right: list[int],
+    y: list[float],
+    weights: list[float],
+) -> list[float]: ...
+def bradley_terry_sample(
+    abilities: list[float],
+    levels: list[str],
+    n_samples: int = 1,
+    seed: int = 42,
+) -> list[list[str]]: ...
+def mallows_fit(rankings: list[list[str]]) -> MallowsFit: ...
+def mallows_log_prob(
+    rankings: list[list[str]], center: list[str], phi: float
+) -> list[float]: ...
+def mallows_sample(
+    center: list[str], phi: float, n_samples: int, seed: int
+) -> list[list[str]]: ...
