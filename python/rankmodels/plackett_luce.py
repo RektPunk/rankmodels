@@ -60,7 +60,7 @@ class PlackettLuce:
         self._positions = {}
 
     def fit(self, rankings: Sequence[Sequence[str]]) -> Self:
-        """Estimate item strengths from complete rankings."""
+        """Estimate item strengths from complete or top-k rankings."""
         rows = ranking_rows(rankings)
         result = plackett_luce_fit(rows, tol=self._tol, max_iter=self._max_iter)
 

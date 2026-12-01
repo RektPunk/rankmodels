@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 
 use crate::constants::{
-    DUPLICATE_ITEMS, MIN_ITEMS, MISSING_RANKINGS, SAME_ITEMS, UNIQUE_ITEMS, min_items_error,
+    DUPLICATE_ITEMS, EMPTY_RANKING, MIN_ITEMS, MISSING_RANKINGS, SAME_ITEMS, UNIQUE_ITEMS,
+    UNKNOWN_ITEM, min_items_error,
 };
 
 /// Canonicalize the first ranking into a sorted item list and encode every
@@ -68,6 +69,59 @@ pub(crate) fn encode_one(
     Ok(encoded)
 }
 
+/// Canonicalize the union of all ranked items and encode possibly partial rankings.
+pub(crate) fn encode_partial_rankings(
+    rankings: &[Vec<String>],
+    model: &str,
+) -> Result<(Vec<String>, Vec<Vec<usize>>), String> {
+    if rankings.is_empty() {
+        return Err(MISSING_RANKINGS.to_string());
+    }
+
+    let mut items: Vec<String> = rankings.iter().flatten().cloned().collect();
+    items.sort();
+    items.dedup();
+    if items.len() < MIN_ITEMS {
+        return Err(min_items_error(model));
+    }
+
+    let encoded = encode_partial_against(rankings, &items)?;
+    Ok((items, encoded))
+}
+
+/// Encode possibly partial rankings against a fixed item order.
+pub(crate) fn encode_partial_against(
+    rankings: &[Vec<String>],
+    items: &[String],
+) -> Result<Vec<Vec<usize>>, String> {
+    let index = index_items(items)?;
+    rankings
+        .iter()
+        .map(|ranking| encode_partial_one(ranking, &index))
+        .collect()
+}
+
+/// Encode one ranking that may omit items but must not repeat them.
+pub(crate) fn encode_partial_one(
+    ranking: &[String],
+    index: &HashMap<&str, usize>,
+) -> Result<Vec<usize>, String> {
+    if ranking.is_empty() {
+        return Err(EMPTY_RANKING.to_string());
+    }
+    let mut seen = vec![false; index.len()];
+    let mut encoded = Vec::with_capacity(ranking.len());
+    for item in ranking {
+        let position = index.get(item.as_str()).ok_or(UNKNOWN_ITEM)?;
+        if seen[*position] {
+            return Err(DUPLICATE_ITEMS.to_string());
+        }
+        seen[*position] = true;
+        encoded.push(*position);
+    }
+    Ok(encoded)
+}
+
 /// Check that every item appears once. Size limits stay model-specific.
 pub(crate) fn validate_unique(items: &[String]) -> Result<(), String> {
     index_items(items).map(|_| ())
@@ -89,7 +143,9 @@ pub(crate) fn pairwise_wins(encoded: &[Vec<usize>]) -> Vec<Vec<u64>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{encode_against, encode_rankings, pairwise_wins, validate_unique};
+    use super::{
+        encode_against, encode_partial_rankings, encode_rankings, pairwise_wins, validate_unique,
+    };
 
     fn rows(values: &[&[&str]]) -> Vec<Vec<String>> {
         values
@@ -130,5 +186,29 @@ mod tests {
         assert_eq!(wins[2][0], 1);
         assert_eq!(wins[1][2], 1);
         assert_eq!(wins[1][0], 0);
+    }
+
+    #[test]
+    fn encode_partial_rankings_unions_items_and_keeps_subsets() {
+        let (items, encoded) =
+            encode_partial_rankings(&rows(&[&["b", "a"], &["c"], &["a", "d"]]), "test").unwrap();
+        assert_eq!(items, ["a", "b", "c", "d"]);
+        assert_eq!(encoded, [vec![1, 0], vec![2], vec![0, 3]]);
+    }
+
+    #[test]
+    fn encode_partial_rankings_rejects_empty_and_duplicate_rows() {
+        assert_eq!(
+            encode_partial_rankings(&rows(&[&["a", "b"], &[]]), "test"),
+            Err("each ranking must contain at least one item".to_string())
+        );
+        assert_eq!(
+            encode_partial_rankings(&rows(&[&["a", "a", "b"]]), "test"),
+            Err("rankings must not contain duplicate items".to_string())
+        );
+        assert_eq!(
+            encode_partial_rankings(&rows(&[&["a"], &["a"]]), "test"),
+            Err("test supports at least 2 items".to_string())
+        );
     }
 }

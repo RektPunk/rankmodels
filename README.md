@@ -66,7 +66,7 @@ print(weighted.log_prob(comparisons, y, weights=[1, 1, 1, 1, 1, 2]))
 
 ## PlackettLuce
 
-Use `PlackettLuce` when observations are complete rankings.
+Use `PlackettLuce` when observations are complete rankings or top-k partial rankings. Partial rankings may contain different subsets of the same item universe; the universe is the union of all items.
 
 ```python
 from rankmodels import PlackettLuce
@@ -105,13 +105,22 @@ Fitted attributes:
 
 Methods:
 
-- `fit(rankings)`: estimate item abilities.
+- `fit(rankings)`: estimate item abilities from complete or partial rankings.
 - `predict(comparisons)`: return the probability that the first item beats the second.
-- `log_prob(rankings)`: return the log probability of each ranking.
+- `log_prob(rankings)`: return the log probability of each ranking, including partial top-k rankings.
 - `score(rankings)`: return the mean log probability of the rankings.
 - `sample(n_samples=1, *, seed=42)`: draw complete rankings from the fitted Plackett-Luce distribution.
 
 `tol` and `max_iter` are keyword-only constructor options.
+
+```python
+top_two = [["tea", "coffee"], ["tea"], ["coffee", "tea"], ["juice"]]
+partial = PlackettLuce().fit(top_two)
+
+print(partial.items)  # ['coffee', 'juice', 'tea']
+print(partial.abilities)
+print(partial.log_prob(top_two))
+```
 
 ## Mallows
 

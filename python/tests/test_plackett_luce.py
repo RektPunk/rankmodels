@@ -58,12 +58,15 @@ def test_validation_errors():
     with pytest.raises(ValueError, match="at least one ranking"):
         PlackettLuce().fit([])
 
-    with pytest.raises(ValueError, match="same items"):
-        PlackettLuce().fit([["a", "b"], ["a", "c"]])
+    with pytest.raises(ValueError, match="at least one item"):
+        PlackettLuce().fit([["a", "b"], []])
+
+    with pytest.raises(ValueError, match="duplicate items"):
+        PlackettLuce().fit([["a", "a", "b"]])
 
     model = PlackettLuce().fit(_rankings())
-    with pytest.raises(ValueError, match="same items"):
-        model.log_prob([["a", "b"], ["a", "c"]])
+    with pytest.raises(ValueError, match="unknown item"):
+        model.log_prob([["a", "b"], ["a", "z"]])
     with pytest.raises(ValueError, match="unknown item"):
         model.predict([("a", "z")])
     with pytest.raises(RuntimeError, match="fit must be called"):
@@ -73,6 +76,25 @@ def test_validation_errors():
         model.sample(-1)
     with pytest.raises(TypeError, match="seed must be an integer"):
         model.sample(1, seed=1.5)  # type: ignore[arg-type]
+
+
+def test_partial_rankings_are_supported():
+    rankings = [["a"], ["a"], ["a"], ["b"], ["a", "c"], ["a", "c"]]
+    model = PlackettLuce().fit(rankings)
+
+    assert model.items == ["a", "b", "c"]
+    assert model.abilities["a"] > model.abilities["b"]
+    assert model.abilities["a"] > model.abilities["c"]
+
+    terms = model.log_prob(rankings)
+    assert terms.shape == (len(rankings),)
+    assert np.isfinite(terms).all()
+    assert float(terms.sum()) == pytest.approx(model.log_likelihood, abs=1e-8)
+    assert model.score([["a"]]) == pytest.approx(float(model.log_prob([["a"]])[0]))
+
+    # A top-k ranking omits items, but sampling still returns complete rankings.
+    for ranking in model.sample(5, seed=42):
+        assert sorted(ranking) == ["a", "b", "c"]
 
 
 def test_sampling_is_reproducible_and_complete():

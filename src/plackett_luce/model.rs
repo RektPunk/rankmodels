@@ -4,7 +4,7 @@ use crate::constants::{
 };
 use crate::linalg::solve;
 use crate::numeric::{logistic, standard_errors};
-use crate::ranking::{encode_against, encode_rankings, validate_unique};
+use crate::ranking::{encode_partial_against, encode_partial_rankings, validate_unique};
 
 #[derive(Clone, Debug)]
 pub struct PlackettLuceFit {
@@ -28,6 +28,40 @@ fn weight(beta: &[f64], index: usize) -> f64 {
     coefficient(beta, index).exp()
 }
 
+struct RankingTerms {
+    last_index: usize,
+    cumulative_inverse: Vec<f64>,
+    cumulative_inverse_squared: Vec<f64>,
+}
+
+/// Precompute `D_r^-1` and its cumulative sums for one ranking.
+///
+/// `D_r` is the total weight of every item not ranked before position `r`, so
+/// items missing from a partial ranking stay in the denominator throughout.
+fn ranking_terms(ranking: &[usize], weights: &[f64]) -> RankingTerms {
+    let total: f64 = weights.iter().sum();
+    let mut removed = 0.0;
+    let mut inverse_sum = 0.0;
+    let mut inverse_square_sum = 0.0;
+    let mut cumulative_inverse = Vec::with_capacity(ranking.len());
+    let mut cumulative_inverse_squared = Vec::with_capacity(ranking.len());
+
+    for &item in ranking {
+        let inverse = (total - removed).max(EPS).recip();
+        inverse_sum += inverse;
+        inverse_square_sum += inverse * inverse;
+        cumulative_inverse.push(inverse_sum);
+        cumulative_inverse_squared.push(inverse_square_sum);
+        removed += weights[item];
+    }
+
+    RankingTerms {
+        last_index: ranking.len().saturating_sub(1),
+        cumulative_inverse,
+        cumulative_inverse_squared,
+    }
+}
+
 fn information_and_gradient(
     encoded: &[Vec<usize>],
     beta: &[f64],
@@ -35,48 +69,53 @@ fn information_and_gradient(
 ) -> (Vec<Vec<f64>>, Vec<f64>) {
     let mut information = vec![vec![0.0; p]; p];
     let mut gradient = vec![0.0; p];
-    let weights: Vec<f64> = (0..=p).map(|item| weight(beta, item)).collect();
-    let n_items = weights.len();
-    let mut inverse_denominators = vec![0.0; n_items];
-    let mut cumulative_inverse = vec![0.0; n_items];
-    let mut cumulative_inverse_squared = vec![0.0; n_items];
+    let n_items = p + 1;
+    let weights: Vec<f64> = (0..n_items).map(|item| weight(beta, item)).collect();
+    let mut last_position = vec![0_usize; n_items];
+    let mut ranked = vec![false; n_items];
 
     for ranking in encoded {
-        let mut denominator = 0.0;
-        for position in (0..ranking.len()).rev() {
-            denominator += weights[ranking[position]];
-            inverse_denominators[position] = denominator.recip();
-        }
+        let terms = ranking_terms(ranking, &weights);
+        let total_inverse = terms.cumulative_inverse.last().copied().unwrap_or(0.0);
+        let total_inverse_squared = terms
+            .cumulative_inverse_squared
+            .last()
+            .copied()
+            .unwrap_or(0.0);
 
-        let mut inverse_sum = 0.0;
-        let mut inverse_square_sum = 0.0;
+        // Last position at which each item is still in the denominator.
+        last_position.fill(terms.last_index);
+        ranked.fill(false);
         for (position, &item) in ranking.iter().enumerate() {
-            let inverse = inverse_denominators[position];
-            inverse_sum += inverse;
-            inverse_square_sum += inverse * inverse;
-            cumulative_inverse[position] = inverse_sum;
-            cumulative_inverse_squared[position] = inverse_square_sum;
+            last_position[item] = position;
+            ranked[item] = true;
+        }
 
+        for (position, &item) in ranking.iter().enumerate() {
             if item < p {
-                let item_weight = weights[item];
-                gradient[item] += 1.0 - item_weight * inverse_sum;
+                let inverse = terms.cumulative_inverse[position];
+                let inverse_squared = terms.cumulative_inverse_squared[position];
+                gradient[item] += 1.0 - weights[item] * inverse;
                 information[item][item] +=
-                    item_weight * inverse_sum - item_weight * item_weight * inverse_square_sum;
+                    weights[item] * inverse - weights[item] * weights[item] * inverse_squared;
             }
         }
 
-        for first_position in 0..ranking.len() {
-            let first = ranking[first_position];
-            if first >= p {
-                continue;
+        for item in 0..p {
+            if !ranked[item] {
+                gradient[item] -= weights[item] * total_inverse;
+                information[item][item] += weights[item] * total_inverse
+                    - weights[item] * weights[item] * total_inverse_squared;
             }
-            for &second in ranking.iter().skip(first_position + 1) {
-                if second < p {
-                    let inverse_square_sum = cumulative_inverse_squared[first_position];
-                    let cross = weights[first] * inverse_square_sum * weights[second];
-                    information[first][second] -= cross;
-                    information[second][first] -= cross;
-                }
+        }
+
+        for first in 0..p {
+            for second in (first + 1)..p {
+                let position = last_position[first].min(last_position[second]);
+                let cross =
+                    weights[first] * weights[second] * terms.cumulative_inverse_squared[position];
+                information[first][second] -= cross;
+                information[second][first] -= cross;
             }
         }
     }
@@ -85,13 +124,15 @@ fn information_and_gradient(
 }
 
 fn log_likelihood(encoded: &[Vec<usize>], beta: &[f64]) -> f64 {
+    let weights: Vec<f64> = (0..=beta.len()).map(|item| weight(beta, item)).collect();
+    let universe: f64 = weights.iter().sum();
     let mut total = 0.0;
     for ranking in encoded {
-        let mut denominator = 0.0;
-        for position in (0..ranking.len()).rev() {
-            let item = ranking[position];
-            denominator += weight(beta, item);
-            total += coefficient(beta, item) - denominator.max(EPS).ln();
+        let mut removed = 0.0;
+        for &item in ranking {
+            let denominator = (universe - removed).max(EPS);
+            total += coefficient(beta, item) - denominator.ln();
+            removed += weights[item];
         }
     }
     total
@@ -104,7 +145,7 @@ pub fn fit(rankings: &[Vec<String>], tol: f64, max_iter: usize) -> Result<Placke
     if max_iter == 0 {
         return Err(MAX_ITER_ERROR.to_string());
     }
-    let (items, encoded) = encode_rankings(rankings, "Plackett-Luce")?;
+    let (items, encoded) = encode_partial_rankings(rankings, "Plackett-Luce")?;
     let p = items.len() - 1;
     let mut beta = vec![0.0; p];
     let mut converged = false;
@@ -174,16 +215,20 @@ pub fn log_prob(
     items: &[String],
 ) -> Result<Vec<f64>, String> {
     validate_fitted(coefficients, items)?;
-    let encoded = encode_against(rankings, items)?;
+    let encoded = encode_partial_against(rankings, items)?;
+    let weights: Vec<f64> = (0..items.len())
+        .map(|item| weight(coefficients, item))
+        .collect();
+    let universe: f64 = weights.iter().sum();
     Ok(encoded
         .iter()
         .map(|ranking| {
-            let mut denominator = 0.0;
             let mut total = 0.0;
-            for position in (0..ranking.len()).rev() {
-                let item = ranking[position];
-                denominator += weight(coefficients, item);
-                total += coefficient(coefficients, item) - denominator.max(EPS).ln();
+            let mut removed = 0.0;
+            for &item in ranking {
+                let denominator = (universe - removed).max(EPS);
+                total += coefficient(coefficients, item) - denominator.ln();
+                removed += weights[item];
             }
             total
         })

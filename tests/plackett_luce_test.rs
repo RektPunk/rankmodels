@@ -40,13 +40,31 @@ fn rejects_invalid_rankings_and_coefficients() {
     assert!(fit(&[], 1e-10, 100).is_err());
     assert!(fit(&rankings(), 0.0, 100).is_err());
     assert!(fit(&rankings(), 1e-10, 0).is_err());
+    assert!(fit(&[vec!["a".to_string()]], 1e-10, 100).is_err());
 
     let rows = rankings();
     let model = fit(&rows, 1e-10, 100).unwrap();
     assert!(log_prob(&rows, &[], &model.items).is_err());
-    let other = vec![vec!["a".to_string()], vec!["b".to_string()]];
+    let other = vec![vec!["a".to_string()], vec!["z".to_string()]];
     assert!(log_prob(&other, &model.coefficients, &model.items).is_err());
     assert!(pairwise_probability(&[f64::NAN], &[0], &[1]).is_err());
+}
+
+#[test]
+fn partial_rankings_union_items_and_sum_to_log_likelihood() {
+    let rows = vec![
+        vec!["a".to_string()],
+        vec!["a".to_string()],
+        vec!["b".to_string()],
+        vec!["b".to_string(), "c".to_string()],
+    ];
+    let model = fit(&rows, 1e-10, 100).unwrap();
+
+    assert_eq!(model.items, ["a", "b", "c"]);
+    let terms = log_prob(&rows, &model.coefficients, &model.items).unwrap();
+    let sum: f64 = terms.iter().sum();
+    assert!((sum - model.log_likelihood).abs() < 1e-8);
+    assert!(terms.iter().all(|term| term.is_finite() && *term <= 0.0));
 }
 
 #[test]
