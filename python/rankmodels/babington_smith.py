@@ -50,8 +50,10 @@ class BabingtonSmith:
         self.probabilities = {}
         for first in range(len(self.items)):
             for second in range(first + 1, len(self.items)):
-                self.probabilities[(self.items[first], self.items[second])] = float(
-                    result.probabilities[first][second]
+                value = float(result.probabilities[first][second])
+                self.probabilities[(self.items[first], self.items[second])] = value
+                self.probabilities[(self.items[second], self.items[first])] = (
+                    1.0 - value
                 )
         self.log_likelihood = float(result.log_likelihood)
         self.n_rankings = int(result.n_rankings)
@@ -71,6 +73,9 @@ class BabingtonSmith:
         for (first, second), value in self.probabilities.items():
             left = self._index[first]
             right = self._index[second]
+            # Use the upper triangle as canonical and derive the reverse below.
+            if left >= right:
+                continue
             matrix[left][right] = value
             matrix[right][left] = 1.0 - value
         self._matrix_cache = matrix

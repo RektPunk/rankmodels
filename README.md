@@ -8,64 +8,200 @@ Probabilistic ranking models and statistical methods.
 pip install rankmodels
 ```
 
-Rankings are ordered lists of item names. Each ranking must contain the same unique items.
+## BradleyTerry
 
-## Pairwise comparisons
-
-Use `BradleyTerry` when observations are pairwise outcomes. Each comparison is `(first, second)`; `y=1` means the first item wins, `y=0` means the second wins. Fractional outcomes are allowed.
+Use `BradleyTerry` for pairwise comparison data. Each comparison is `(first, second)`; `y=1` means the first item wins, `y=0` means the second item wins, and values between 0 and 1 are allowed.
 
 ```python
 from rankmodels import BradleyTerry
 
-model = BradleyTerry().fit(
-    [("A", "B"), ("A", "C"), ("B", "C")],
-    y=[1, 1, 0],
-)
+comparisons = [
+    ("A", "B"),
+    ("A", "B"),
+    ("A", "C"),
+    ("A", "C"),
+    ("B", "C"),
+    ("B", "C"),
+]
+y = [1, 1, 0, 1, 1, 0]
 
-print(model.abilities)
+model = BradleyTerry(tol=1e-10, max_iter=100).fit(comparisons, y)
+
+print(model.coefficients)  # {'player:A': ..., 'player:B': ...}
+print(model.abilities)  # {'A': ..., 'B': ..., 'C': 0.0}
+print(model.ability_se)  # {'A': ..., 'B': ..., 'C': 0.0}
+print(model.log_likelihood)
+print(model.converged)
+
 print(model.predict([("A", "B"), ("B", "C")]))
-print(model.sample(5, seed=7))
+print(model.log_prob(comparisons, y))
+print(model.score(comparisons, y))
+print(model.sample(3, seed=7))
 ```
 
-Optional `weights` can give comparisons different influence. `tol` and `max_iter` configure model fitting.
+Fitted attributes:
 
-## Ranking models
+- `coefficients`: estimated coefficients keyed by `"player:<name>"`. The baseline player is omitted.
+- `abilities`: estimated ability for every player. The baseline player is `0.0`.
+- `ability_se`: standard error for every player. The baseline player is `0.0`.
+- `log_likelihood`: fitted log likelihood.
+- `converged`: whether the fitting algorithm converged.
+
+Methods:
+
+- `fit(comparisons, y, weights=None)`: estimate abilities. `y` is required. `weights` optionally gives each comparison a different influence.
+- `predict(comparisons)`: return the fitted probability that the first player wins.
+- `log_prob(comparisons, y, weights=None)`: return each comparison's weighted Bernoulli log probability.
+- `score(comparisons, y, weights=None)`: return the mean fitted log probability.
+- `sample(n_samples=1, *, seed=42)`: draw complete rankings from the fitted Bradley-Terry distribution.
+
+`tol` and `max_iter` are keyword-only constructor options.
 
 ```python
-from rankmodels import Mallows, PlackettLuce
+weighted = BradleyTerry().fit(comparisons, y, weights=[1, 1, 1, 1, 1, 2])
+print(weighted.abilities)
+print(weighted.predict([("A", "B")]))
+print(weighted.log_prob(comparisons, y, weights=[1, 1, 1, 1, 1, 2]))
+```
+
+## PlackettLuce
+
+Use `PlackettLuce` when observations are complete rankings.
+
+```python
+from rankmodels import PlackettLuce
 
 rankings = [
     ["tea", "coffee", "juice"],
     ["tea", "juice", "coffee"],
     ["coffee", "tea", "juice"],
+    ["coffee", "juice", "tea"],
+    ["juice", "tea", "coffee"],
 ]
 
-mallows = Mallows().fit(rankings)
-print(mallows.center, mallows.phi)
-print(mallows.log_prob(rankings))
-print(mallows.sample(5, seed=7))
+model = PlackettLuce(tol=1e-10, max_iter=100).fit(rankings)
 
-pl = PlackettLuce().fit(rankings)
-print(pl.abilities)
-print(pl.predict([("tea", "coffee")]))
-print(pl.score(rankings))
+print(model.coefficients)  # {'item:coffee': ..., 'item:juice': ...}
+print(model.abilities)  # {'coffee': ..., 'juice': ..., 'tea': 0.0}
+print(model.ability_se)  # {'coffee': ..., 'juice': ..., 'tea': 0.0}
+print(model.items)  # ['coffee', 'juice', 'tea']
+print(model.log_likelihood)
+print(model.converged)
+
+print(model.predict([("tea", "coffee"), ("coffee", "juice")]))
+print(model.log_prob(rankings))
+print(model.score(rankings))
+print(model.sample(3, seed=7))
 ```
 
-`Mallows` estimates a central ranking and dispersion (`phi`). `PlackettLuce` estimates item abilities. Both provide `fit`, `log_prob`, `score`, and `sample`; Plackett–Luce also provides pairwise `predict`.
+Fitted attributes:
 
-## Pairwise ranking probabilities
+- `coefficients`: estimated coefficients keyed by `"item:<name>"`. The baseline item is omitted.
+- `abilities`: estimated ability for every item. The baseline item is `0.0`.
+- `ability_se`: standard error for every item. The baseline item is `0.0`.
+- `items`: all item names used by the model. The baseline item is last.
+- `log_likelihood`: fitted log likelihood.
+- `converged`: whether the fitting algorithm converged.
 
-`BabingtonSmith` estimates a separate probability for each item pair from complete rankings.
+Methods:
+
+- `fit(rankings)`: estimate item abilities.
+- `predict(comparisons)`: return the probability that the first item beats the second.
+- `log_prob(rankings)`: return the log probability of each ranking.
+- `score(rankings)`: return the mean log probability of the rankings.
+- `sample(n_samples=1, *, seed=42)`: draw complete rankings from the fitted Plackett-Luce distribution.
+
+`tol` and `max_iter` are keyword-only constructor options.
+
+## Mallows
+
+`Mallows` estimates a central ranking and a dispersion parameter `phi` from complete rankings.
+
+```python
+from rankmodels import Mallows
+
+rankings = [
+    ["tea", "coffee", "juice"],
+    ["tea", "juice", "coffee"],
+    ["coffee", "tea", "juice"],
+    ["coffee", "juice", "tea"],
+    ["juice", "tea", "coffee"],
+]
+
+model = Mallows().fit(rankings)
+
+print(model.center)  # central ranking
+print(model.phi)  # dispersion
+print(model.distance)  # total Kendall distance from the center
+print(model.log_likelihood)
+print(model.n_items)
+print(model.n_rankings)
+
+print(model.log_prob(rankings))
+print(model.score(rankings))
+print(model.sample(3, seed=7))
+```
+
+Fitted attributes:
+
+- `center`: estimated central ranking.
+- `phi`: estimated dispersion. Larger values concentrate more mass on the center.
+- `distance`: total Kendall distance between the fitted center and the input rankings.
+- `log_likelihood`: fitted log likelihood.
+- `n_items`: number of items.
+- `n_rankings`: number of input rankings.
+
+Methods:
+
+- `fit(rankings)`: estimate the center and `phi`.
+- `log_prob(rankings)`: return the log probability of each ranking.
+- `score(rankings)`: return the mean log probability of the rankings.
+- `sample(n_samples=1, *, seed=42)`: draw complete rankings from the fitted Mallows distribution.
+
+## BabingtonSmith
+
+`BabingtonSmith` estimates a separate pairwise win probability for every item pair from complete rankings.
 
 ```python
 from rankmodels import BabingtonSmith
 
+rankings = [
+    ["tea", "coffee", "juice"],
+    ["tea", "juice", "coffee"],
+    ["coffee", "tea", "juice"],
+    ["coffee", "juice", "tea"],
+    ["juice", "tea", "coffee"],
+]
+
 model = BabingtonSmith().fit(rankings)
-print(model.probabilities)
+
+print(model.items)  # item order used by probabilities
+print(model.probabilities)  # {('coffee', 'juice'): ..., ('juice', 'coffee'): ..., ...}
+print(model.probabilities[("juice", "coffee")])
+print(model.n_rankings)
+print(model.log_likelihood)
+
 print(model.log_prob(rankings))
-print(model.sample(5, seed=7))
+print(model.score(rankings))
+print(model.sample(3, seed=7))
 ```
 
-For Babington–Smith, `log_prob` returns the unnormalized pairwise log weight; `sample` draws from the corresponding normalized ranking distribution.
+Fitted attributes:
 
-`log_prob` returns one value per input row, `score` returns the mean log probability, and `sample(n_samples, seed=42)` returns complete rankings. Samples are reproducible for a fixed seed.
+- `items`: item names in the order used by `probabilities`.
+- `probabilities`: estimated pairwise win probabilities keyed by ordered pairs. Both `("coffee", "juice")` and `("juice", "coffee")` are present, with `p(b, a) = 1 - p(a, b)`. Self-pairs are omitted.
+- `n_rankings`: number of input rankings.
+- `log_likelihood`: sum of the unnormalized pairwise log weights.
+
+Methods:
+
+- `fit(rankings)`: estimate each pairwise win probability.
+- `log_prob(rankings)`: return each ranking's **unnormalized** pairwise log weight.
+- `score(rankings)`: return the mean unnormalized pairwise log weight.
+- `sample(n_samples=1, *, seed=42)`: draw complete rankings from the normalized product distribution.
+
+`BabingtonSmith` does not provide `predict`.
+
+### Babington-Smith semantics
+
+`probabilities[(a, b)]` is the direct pairwise win probability, while `sample` draws from the normalized product of those probabilities. Sampled pairwise frequencies therefore need not equal `probabilities`. `log_prob` and `score` are **unnormalized**.

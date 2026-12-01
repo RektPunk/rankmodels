@@ -25,12 +25,25 @@ def test_fit_recovers_pairwise_probabilities():
     assert model.items == ["a", "b", "c"]
     assert set(model.probabilities) == {
         ("a", "b"),
+        ("b", "a"),
         ("a", "c"),
+        ("c", "a"),
         ("b", "c"),
+        ("c", "b"),
     }
+    assert ("a", "a") not in model.probabilities
     assert model.probabilities[("a", "b")] > 0.5
     assert model.probabilities[("a", "c")] > 0.5
     assert model.probabilities[("b", "c")] > 0.5
+    assert model.probabilities[("b", "a")] == pytest.approx(
+        1.0 - model.probabilities[("a", "b")]
+    )
+    assert model.probabilities[("c", "a")] == pytest.approx(
+        1.0 - model.probabilities[("a", "c")]
+    )
+    assert model.probabilities[("c", "b")] == pytest.approx(
+        1.0 - model.probabilities[("b", "c")]
+    )
     assert model.n_rankings == 6
     assert np.isfinite(model.log_likelihood)
 
@@ -108,5 +121,8 @@ def test_non_string_items_are_coerced():
     model = BabingtonSmith().fit([[1, 2], [1, 2], [2, 1]])  # type: ignore[arg-type]
 
     assert model.items == ["1", "2"]
-    assert set(model.probabilities) == {("1", "2")}
+    assert set(model.probabilities) == {("1", "2"), ("2", "1")}
+    assert model.probabilities[("2", "1")] == pytest.approx(
+        1.0 - model.probabilities[("1", "2")]
+    )
     assert model.sample(2, seed=1)[0] in (["1", "2"], ["2", "1"])
