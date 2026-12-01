@@ -64,6 +64,75 @@ print(weighted.predict([("A", "B")]))
 print(weighted.log_prob(comparisons, y, weights=[1, 1, 1, 1, 1, 2]))
 ```
 
+## Davidson
+
+Use `Davidson` for pairwise comparison data that includes ties. `outcome=1` means the first player wins, `outcome=0` means a tie, and `outcome=-1` means the second player wins. `weights` counts how often each outcome was observed, so aggregated counts stay compact.
+
+```python
+from rankmodels import Davidson
+
+comparisons = [
+    ("A", "B"),
+    ("A", "B"),
+    ("A", "B"),
+    ("A", "C"),
+    ("A", "C"),
+    ("A", "C"),
+    ("B", "C"),
+    ("B", "C"),
+    ("B", "C"),
+]
+outcome = [1, 0, -1] * 3
+weights = [40, 12, 8, 25, 6, 4, 15, 5, 6]
+
+model = Davidson(tol=1e-10, max_iter=100).fit(comparisons, outcome, weights)
+
+print(model.coefficients)  # {'player:A': ..., 'player:B': ...}
+print(model.abilities)  # {'A': ..., 'B': ..., 'C': 0.0}
+print(model.ability_se)  # {'A': ..., 'B': ..., 'C': 0.0}
+print(model.tie_parameter)  # nu > 0
+print(model.tie_parameter_se)
+print(model.log_likelihood)
+print(model.converged)
+
+print(model.predict([("A", "B"), ("B", "C")]))  # columns: first, tie, second
+print(model.log_prob(comparisons, outcome, weights))
+print(model.score(comparisons, outcome, weights))
+```
+
+Fitted attributes:
+
+- `coefficients`: estimated coefficients keyed by `"player:<name>"`. The baseline player is omitted.
+- `abilities`: estimated ability for every player. The baseline player is `0.0`.
+- `ability_se`: standard error for every player. The baseline player is `0.0`.
+- `tie_parameter`: estimated tie parameter `nu > 0`. Smaller values mean fewer ties; `nu` near `0` approaches Bradley-Terry.
+- `tie_parameter_se`: standard error of `nu`.
+- `log_likelihood`: fitted log likelihood.
+- `converged`: whether the fitting algorithm converged.
+
+Methods:
+
+- `fit(comparisons, outcome, weights=None)`: estimate abilities and `nu`. `outcome` must be `1`, `0`, or `-1`. `weights` optionally counts repeated outcomes.
+- `predict(comparisons)`: return an `(n, 3)` array with the fitted probabilities of first win, tie, and second win.
+- `log_prob(comparisons, outcome, weights=None)`: return each comparison's weighted log probability.
+- `score(comparisons, outcome, weights=None)`: return the mean fitted log probability.
+
+`tol` and `max_iter` are keyword-only constructor options. `Davidson` does not provide `sample`.
+
+The three outcomes are separate categories, so a pair with `wins`, `ties`, and `losses` counts becomes three rows:
+
+```python
+counts = Davidson().fit(
+    [("A", "B"), ("A", "B"), ("A", "B")],
+    [1, 0, -1],
+    weights=[7, 2, 1],
+)
+
+print(counts.abilities)
+print(counts.tie_parameter)
+print(counts.predict([("A", "B")]))
+```
+
 ## PlackettLuce
 
 Use `PlackettLuce` when observations are complete rankings or top-k partial rankings. Partial rankings may contain different subsets of the same item universe; the universe is the union of all items.

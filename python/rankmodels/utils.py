@@ -10,6 +10,7 @@ from .constants import (
     N_SAMPLES_ERROR,
     SEED_RANGE_ERROR,
     SEED_TYPE_ERROR,
+    WEIGHTS_RANGE,
 )
 
 Pair = tuple[str, str]
@@ -17,6 +18,24 @@ Pair = tuple[str, str]
 
 def is_integer(value: object) -> bool:
     return not isinstance(value, bool) and isinstance(value, (int, np.integer))
+
+
+def float_vector(values: Sequence[float], name: str, length: int) -> list[float]:
+    result = [float(value) for value in values]
+    if len(result) != length:
+        raise ValueError(f"{name} must have {length} entries")
+    if any(not np.isfinite(value) for value in result):
+        raise ValueError(f"{name} must contain finite numbers")
+    return result
+
+
+def prior_weights(values: Sequence[float] | None, length: int) -> list[float]:
+    if values is None:
+        return [1.0] * length
+    result = float_vector(values, "weights", length)
+    if any(value < 0.0 for value in result):
+        raise ValueError(WEIGHTS_RANGE)
+    return result
 
 
 def check_fitted(fitted: bool, message: str = FIT_REQUIRED) -> None:
@@ -49,6 +68,19 @@ def pair_rows(
     if not rows:
         raise ValueError(missing)
     return rows
+
+
+def pair_levels(rows: Sequence[Pair]) -> list[str]:
+    return sorted({name for pair in rows for name in pair})
+
+
+def pair_columns(
+    rows: Sequence[Pair], positions: dict[str, int], prefix: str
+) -> tuple[list[int], list[int]]:
+    baseline = len(positions)
+    left = [positions.get(f"{prefix}{first}", baseline) for first, _ in rows]
+    right = [positions.get(f"{prefix}{second}", baseline) for _, second in rows]
+    return left, right
 
 
 def abilities_from_coefficients(

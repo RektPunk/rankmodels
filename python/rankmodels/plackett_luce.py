@@ -25,6 +25,7 @@ from .utils import (
     abilities_from_coefficients,
     check_fitted,
     mean_log_prob,
+    pair_columns,
     pair_rows,
     ranking_rows,
     sample_args,
@@ -91,16 +92,7 @@ class PlackettLuce:
         unknown = {item for pair in rows for item in pair} - set(self.abilities)
         if unknown:
             raise ValueError("comparison contains an unknown item")
-        baseline = len(self._positions)
-        left = [
-            self._positions.get(f"{COEF_PREFIX_ITEM}{first}", baseline)
-            for first, _ in rows
-        ]
-        right = [
-            self._positions.get(f"{COEF_PREFIX_ITEM}{second}", baseline)
-            for _, second in rows
-        ]
-        return left, right
+        return pair_columns(rows, self._positions, COEF_PREFIX_ITEM)
 
     def predict(self, comparisons: Sequence[Sequence[str]]) -> NDArray[np.float64]:
         """Return the probability that the first item beats the second."""

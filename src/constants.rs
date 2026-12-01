@@ -3,6 +3,7 @@ pub(crate) const MIN_ITEMS: usize = 2;
 pub(crate) const RIDGE: f64 = 1e-10;
 pub(crate) const MAX_EXACT_ITEMS: usize = 16;
 pub(crate) const MAX_ABILITY: f64 = 30.0;
+pub(crate) const MAX_LOG_TIE: f64 = 30.0;
 pub(crate) const DEFAULT_TOL: f64 = 1e-10;
 pub(crate) const DEFAULT_MAX_ITER: usize = 100;
 pub(crate) const DERIVATIVE_FLOOR: f64 = 1e-10;
@@ -49,6 +50,10 @@ pub(crate) const DESIGN_RESPONSE_LENGTH: &str =
     "design and response must have the same number of rows";
 pub(crate) const SELF_COMPARISON: &str = "a player cannot be compared with itself";
 pub(crate) const Y_RANGE: &str = "y must contain finite probabilities in [0, 1]";
+pub(crate) const OUTCOME_RANGE: &str = "outcome must contain -1, 0, or 1";
+pub(crate) const OUTCOME_WEIGHTS_LENGTH: &str =
+    "outcome and weights must match the number of pairs";
+pub(crate) const TIE_PARAMETER_RANGE: &str = "tie parameter must be positive and finite";
 pub(crate) const WEIGHTS_RANGE: &str = "weights must be finite and non-negative";
 pub(crate) const Y_WEIGHTS_LENGTH: &str = "y and weights must match the number of pairs";
 

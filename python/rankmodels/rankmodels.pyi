@@ -14,6 +14,24 @@ class BradleyTerryFit:
     @property
     def converged(self) -> bool: ...
 
+class DavidsonFit:
+    @property
+    def coefficients(self) -> list[float]: ...
+    @property
+    def coef_names(self) -> list[str]: ...
+    @property
+    def std_errors(self) -> list[float]: ...
+    @property
+    def tie_parameter(self) -> float: ...
+    @property
+    def tie_parameter_se(self) -> float: ...
+    @property
+    def levels(self) -> list[str]: ...
+    @property
+    def log_likelihood(self) -> float: ...
+    @property
+    def converged(self) -> bool: ...
+
 class MallowsFit:
     @property
     def center(self) -> list[str]: ...
@@ -75,6 +93,29 @@ def bradley_terry_sample(
     n_samples: int = 1,
     seed: int = 42,
 ) -> list[list[str]]: ...
+def davidson_fit(
+    left: Sequence[int],
+    right: Sequence[int],
+    outcome: Sequence[int],
+    weights: Sequence[float],
+    levels: Sequence[str],
+    tol: float = 1e-10,
+    max_iter: int = 100,
+) -> DavidsonFit: ...
+def davidson_predict(
+    coefficients: Sequence[float],
+    tie_parameter: float,
+    left: Sequence[int],
+    right: Sequence[int],
+) -> tuple[list[float], list[float], list[float]]: ...
+def davidson_log_prob(
+    coefficients: Sequence[float],
+    tie_parameter: float,
+    left: Sequence[int],
+    right: Sequence[int],
+    outcome: Sequence[int],
+    weights: Sequence[float],
+) -> list[float]: ...
 def mallows_fit(rankings: Sequence[Sequence[str]]) -> MallowsFit: ...
 def mallows_log_prob(
     rankings: Sequence[Sequence[str]], center: Sequence[str], phi: float

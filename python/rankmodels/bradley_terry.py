@@ -13,7 +13,6 @@ from .constants import (
     FIT_REQUIRED,
     FIT_REQUIRED_SAMPLING,
     MISSING_COMPARISONS,
-    WEIGHTS_RANGE,
     Y_RANGE,
 )
 from .rankmodels import (
@@ -25,54 +24,21 @@ from .rankmodels import (
 from .utils import (
     abilities_from_coefficients,
     check_fitted,
+    float_vector,
     mean_log_prob,
+    pair_columns,
+    pair_levels,
     pair_rows,
+    prior_weights,
     sample_args,
 )
 
-Comparison = tuple[str, str]
-
-
-def _vector(values: Sequence[float], name: str, length: int) -> list[float]:
-    result = [float(value) for value in values]
-    if len(result) != length:
-        raise ValueError(f"{name} must have {length} entries")
-    if any(not np.isfinite(value) for value in result):
-        raise ValueError(f"{name} must contain finite numbers")
-    return result
-
 
 def _outcomes(values: Sequence[float], length: int) -> list[float]:
-    result = _vector(values, "y", length)
+    result = float_vector(values, "y", length)
     if any(not 0.0 <= value <= 1.0 for value in result):
         raise ValueError(Y_RANGE)
     return result
-
-
-def _prior_weights(values: Sequence[float] | None, length: int) -> list[float]:
-    if values is None:
-        return [1.0] * length
-    result = _vector(values, "weights", length)
-    if any(value < 0.0 for value in result):
-        raise ValueError(WEIGHTS_RANGE)
-    return result
-
-
-def _levels(rows: Sequence[Comparison]) -> list[str]:
-    return sorted({player for pair in rows for player in pair})
-
-
-def _pair_columns(
-    rows: Sequence[Comparison], positions: dict[str, int]
-) -> tuple[list[int], list[int]]:
-    baseline = len(positions)
-    left = [
-        positions.get(f"{COEF_PREFIX_PLAYER}{first}", baseline) for first, _ in rows
-    ]
-    right = [
-        positions.get(f"{COEF_PREFIX_PLAYER}{second}", baseline) for _, second in rows
-    ]
-    return left, right
 
 
 class BradleyTerry:
@@ -109,18 +75,18 @@ class BradleyTerry:
     ) -> Self:
         """Estimate player abilities from ``(first, second)`` comparisons."""
         rows = pair_rows(comparisons, noun="player", missing=MISSING_COMPARISONS)
-        levels = _levels(rows)
+        levels = pair_levels(rows)
         outcomes = _outcomes(y, len(rows))
-        prior_weights = _prior_weights(weights, len(rows))
+        observation_weights = prior_weights(weights, len(rows))
 
         coef_names = [f"{COEF_PREFIX_PLAYER}{player}" for player in levels[:-1]]
         positions = {name: index for index, name in enumerate(coef_names)}
-        left, right = _pair_columns(rows, positions)
+        left, right = pair_columns(rows, positions, COEF_PREFIX_PLAYER)
         result = bradley_terry_fit(
             left=left,
             right=right,
             y=outcomes,
-            weights=prior_weights,
+            weights=observation_weights,
             levels=levels,
             tol=self._tol,
             max_iter=self._max_iter,
@@ -152,7 +118,7 @@ class BradleyTerry:
         unknown = {player for pair in rows for player in pair} - set(self.abilities)
         if unknown:
             raise ValueError(f"unknown player '{min(unknown)}'")
-        return _pair_columns(rows, self._positions)
+        return pair_columns(rows, self._positions, COEF_PREFIX_PLAYER)
 
     def predict(self, comparisons: Sequence[Sequence[str]]) -> NDArray[np.float64]:
         """Return the fitted probability that the first player wins."""
@@ -170,10 +136,10 @@ class BradleyTerry:
         """Return each comparison's fitted weighted Bernoulli log probability."""
         left, right = self._pair_indices(comparisons)
         outcomes = _outcomes(y, len(left))
-        prior_weights = _prior_weights(weights, len(left))
+        observation_weights = prior_weights(weights, len(left))
         return np.asarray(
             bradley_terry_log_prob(
-                self._coefficients, left, right, outcomes, prior_weights
+                self._coefficients, left, right, outcomes, observation_weights
             ),
             dtype=float,
         )
