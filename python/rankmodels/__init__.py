@@ -3,5 +3,13 @@ from .bradley_terry import BradleyTerry
 from .davidson import Davidson
 from .mallows import Mallows
 from .plackett_luce import PlackettLuce
+from .thurstone import Thurstone
 
-__all__ = ["BabingtonSmith", "BradleyTerry", "Davidson", "Mallows", "PlackettLuce"]
+__all__ = [
+    "BabingtonSmith",
+    "BradleyTerry",
+    "Davidson",
+    "Mallows",
+    "PlackettLuce",
+    "Thurstone",
+]

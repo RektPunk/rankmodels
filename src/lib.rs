@@ -9,6 +9,7 @@ pub mod mallows;
 pub(crate) mod numeric;
 pub mod plackett_luce;
 pub(crate) mod ranking;
+pub mod thurstone;
 
 use babington_smith::python::{
     PyBabingtonSmithFit, babington_smith_fit, babington_smith_log_prob, babington_smith_sample,
@@ -23,6 +24,7 @@ use plackett_luce::python::{
     PyPlackettLuceFit, plackett_luce_fit, plackett_luce_log_prob, plackett_luce_predict,
     plackett_luce_sample,
 };
+use thurstone::python::{PyThurstoneFit, thurstone_fit, thurstone_log_prob, thurstone_predict};
 
 #[pymodule]
 fn rankmodels(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -31,6 +33,7 @@ fn rankmodels(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyMallowsFit>()?;
     m.add_class::<PyPlackettLuceFit>()?;
     m.add_class::<PyBabingtonSmithFit>()?;
+    m.add_class::<PyThurstoneFit>()?;
 
     m.add_function(wrap_pyfunction!(babington_smith_fit, m)?)?;
     m.add_function(wrap_pyfunction!(babington_smith_log_prob, m)?)?;
@@ -53,6 +56,10 @@ fn rankmodels(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(plackett_luce_log_prob, m)?)?;
     m.add_function(wrap_pyfunction!(plackett_luce_predict, m)?)?;
     m.add_function(wrap_pyfunction!(plackett_luce_sample, m)?)?;
+
+    m.add_function(wrap_pyfunction!(thurstone_fit, m)?)?;
+    m.add_function(wrap_pyfunction!(thurstone_predict, m)?)?;
+    m.add_function(wrap_pyfunction!(thurstone_log_prob, m)?)?;
 
     Ok(())
 }

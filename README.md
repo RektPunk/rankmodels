@@ -133,6 +133,53 @@ print(counts.tie_parameter)
 print(counts.predict([("A", "B")]))
 ```
 
+## Thurstone
+
+Use `Thurstone` for pairwise comparison data when a probit link is preferred. Each comparison is `(first, second)`; `y=1` means the first item wins, `y=0` means the second item wins, and values between 0 and 1 are allowed. Probabilities follow a standard normal link on the difference between the two abilities.
+
+```python
+from rankmodels import Thurstone
+
+comparisons = [
+    ("A", "B"),
+    ("A", "B"),
+    ("A", "C"),
+    ("A", "C"),
+    ("B", "C"),
+    ("B", "C"),
+]
+y = [1, 1, 0, 1, 1, 0]
+
+model = Thurstone(tol=1e-10, max_iter=100).fit(comparisons, y)
+
+print(model.coefficients)  # {'player:A': ..., 'player:B': ...}
+print(model.abilities)  # {'A': ..., 'B': ..., 'C': 0.0}
+print(model.ability_se)  # {'A': ..., 'B': ..., 'C': 0.0}
+print(model.log_likelihood)
+print(model.converged)
+
+print(model.predict([("A", "B"), ("B", "C")]))
+print(model.log_prob(comparisons, y))
+print(model.score(comparisons, y))
+```
+
+Fitted attributes:
+
+- `coefficients`: estimated coefficients keyed by `"player:<name>"`. The baseline player is omitted.
+- `abilities`: estimated ability for every player. The baseline player is `0.0`.
+- `ability_se`: standard error for every player. The baseline player is `0.0`.
+- `log_likelihood`: fitted log likelihood.
+- `converged`: whether the fitting algorithm converged.
+
+Methods:
+
+- `fit(comparisons, y, weights=None)`: estimate abilities. `y` is required. `weights` optionally gives each comparison a different influence.
+- `predict(comparisons)`: return the fitted probability that the first player wins.
+- `log_prob(comparisons, y, weights=None)`: return each comparison's weighted Bernoulli log probability.
+- `score(comparisons, y, weights=None)`: return the mean fitted log probability.
+
+`tol` and `max_iter` are keyword-only constructor options. `Thurstone` does not provide `sample`.
+
 ## PlackettLuce
 
 Use `PlackettLuce` when observations are complete rankings or top-k partial rankings. Partial rankings may contain different subsets of the same item universe; the universe is the union of all items.

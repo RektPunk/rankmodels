@@ -32,6 +32,20 @@ class DavidsonFit:
     @property
     def converged(self) -> bool: ...
 
+class ThurstoneFit:
+    @property
+    def coefficients(self) -> list[float]: ...
+    @property
+    def coef_names(self) -> list[str]: ...
+    @property
+    def std_errors(self) -> list[float]: ...
+    @property
+    def levels(self) -> list[str]: ...
+    @property
+    def log_likelihood(self) -> float: ...
+    @property
+    def converged(self) -> bool: ...
+
 class MallowsFit:
     @property
     def center(self) -> list[str]: ...
@@ -114,6 +128,25 @@ def davidson_log_prob(
     left: Sequence[int],
     right: Sequence[int],
     outcome: Sequence[int],
+    weights: Sequence[float],
+) -> list[float]: ...
+def thurstone_fit(
+    left: Sequence[int],
+    right: Sequence[int],
+    y: Sequence[float],
+    weights: Sequence[float],
+    levels: Sequence[str],
+    tol: float = 1e-10,
+    max_iter: int = 100,
+) -> ThurstoneFit: ...
+def thurstone_predict(
+    coefficients: Sequence[float], left: Sequence[int], right: Sequence[int]
+) -> list[float]: ...
+def thurstone_log_prob(
+    coefficients: Sequence[float],
+    left: Sequence[int],
+    right: Sequence[int],
+    y: Sequence[float],
     weights: Sequence[float],
 ) -> list[float]: ...
 def mallows_fit(rankings: Sequence[Sequence[str]]) -> MallowsFit: ...
