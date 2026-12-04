@@ -32,6 +32,24 @@ class DavidsonFit:
     @property
     def converged(self) -> bool: ...
 
+class RaoKupperFit:
+    @property
+    def coefficients(self) -> list[float]: ...
+    @property
+    def coef_names(self) -> list[str]: ...
+    @property
+    def std_errors(self) -> list[float]: ...
+    @property
+    def tie_parameter(self) -> float: ...
+    @property
+    def tie_parameter_se(self) -> float: ...
+    @property
+    def levels(self) -> list[str]: ...
+    @property
+    def log_likelihood(self) -> float: ...
+    @property
+    def converged(self) -> bool: ...
+
 class ThurstoneFit:
     @property
     def coefficients(self) -> list[float]: ...
@@ -123,6 +141,29 @@ def davidson_predict(
     right: Sequence[int],
 ) -> tuple[list[float], list[float], list[float]]: ...
 def davidson_log_prob(
+    coefficients: Sequence[float],
+    tie_parameter: float,
+    left: Sequence[int],
+    right: Sequence[int],
+    outcome: Sequence[int],
+    weights: Sequence[float],
+) -> list[float]: ...
+def rao_kupper_fit(
+    left: Sequence[int],
+    right: Sequence[int],
+    outcome: Sequence[int],
+    weights: Sequence[float],
+    levels: Sequence[str],
+    tol: float = 1e-10,
+    max_iter: int = 100,
+) -> RaoKupperFit: ...
+def rao_kupper_predict(
+    coefficients: Sequence[float],
+    tie_parameter: float,
+    left: Sequence[int],
+    right: Sequence[int],
+) -> tuple[list[float], list[float], list[float]]: ...
+def rao_kupper_log_prob(
     coefficients: Sequence[float],
     tie_parameter: float,
     left: Sequence[int],

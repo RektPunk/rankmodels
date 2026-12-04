@@ -133,6 +133,61 @@ print(counts.tie_parameter)
 print(counts.predict([("A", "B")]))
 ```
 
+## RaoKupper
+
+Use `RaoKupper` for pairwise comparison data with ties. It uses the same data shape as `Davidson`: `outcome=1` means the first player wins, `outcome=0` means a tie, and `outcome=-1` means the second player wins. `weights` counts how often each outcome was observed.
+
+```python
+from rankmodels import RaoKupper
+
+comparisons = [
+    ("A", "B"),
+    ("A", "B"),
+    ("A", "B"),
+    ("A", "C"),
+    ("A", "C"),
+    ("A", "C"),
+    ("B", "C"),
+    ("B", "C"),
+    ("B", "C"),
+]
+outcome = [1, 0, -1] * 3
+weights = [40, 12, 8, 25, 6, 4, 15, 5, 6]
+
+model = RaoKupper(tol=1e-10, max_iter=100).fit(comparisons, outcome, weights)
+
+print(model.coefficients)  # {'player:A': ..., 'player:B': ...}
+print(model.abilities)  # {'A': ..., 'B': ..., 'C': 0.0}
+print(model.ability_se)  # {'A': ..., 'B': ..., 'C': 0.0}
+print(model.tie_parameter)  # theta >= 1
+print(model.tie_parameter_se)
+print(model.log_likelihood)
+print(model.converged)
+
+print(model.predict([("A", "B"), ("B", "C")]))  # columns: first, tie, second
+print(model.log_prob(comparisons, outcome, weights))
+print(model.score(comparisons, outcome, weights))
+```
+
+Fitted attributes:
+
+- `coefficients`: estimated coefficients keyed by `"player:<name>"`. The baseline player is omitted.
+- `abilities`: estimated ability for every player. The baseline player is `0.0`.
+- `ability_se`: standard error for every player. The baseline player is `0.0`.
+- `tie_parameter`: estimated tie parameter `theta >= 1`. `theta=1` means no ties; larger values mean more ties.
+- `tie_parameter_se`: standard error of `theta`.
+- `log_likelihood`: fitted log likelihood.
+- `converged`: whether the fitting algorithm converged.
+
+Methods:
+
+- `fit(comparisons, outcome, weights=None)`: estimate abilities and `theta`. `outcome` must be `1`, `0`, or `-1`. `weights` optionally counts repeated outcomes.
+- `predict(comparisons)`: return an `(n, 3)` array with the fitted probabilities of first win, tie, and second win.
+- `log_prob(comparisons, outcome, weights=None)`: return each comparison's weighted log probability.
+- `score(comparisons, outcome, weights=None)`: return the mean fitted log probability.
+
+`tol` and `max_iter` are keyword-only constructor options. `RaoKupper` does not provide `sample`.
+
 ## Thurstone
 
 Use `Thurstone` for pairwise comparison data when a probit link is preferred. Each comparison is `(first, second)`; `y=1` means the first item wins, `y=0` means the second item wins, and values between 0 and 1 are allowed. Probabilities follow a standard normal link on the difference between the two abilities.

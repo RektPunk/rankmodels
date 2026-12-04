@@ -4,6 +4,7 @@ pub(crate) const RIDGE: f64 = 1e-10;
 pub(crate) const MAX_EXACT_ITEMS: usize = 16;
 pub(crate) const MAX_ABILITY: f64 = 30.0;
 pub(crate) const MAX_LOG_TIE: f64 = 30.0;
+pub(crate) const MIN_LOG_TIE: f64 = 1e-8;
 pub(crate) const DEFAULT_TOL: f64 = 1e-10;
 pub(crate) const DEFAULT_MAX_ITER: usize = 100;
 pub(crate) const DERIVATIVE_FLOOR: f64 = 1e-10;
@@ -54,6 +55,8 @@ pub(crate) const OUTCOME_RANGE: &str = "outcome must contain -1, 0, or 1";
 pub(crate) const OUTCOME_WEIGHTS_LENGTH: &str =
     "outcome and weights must match the number of pairs";
 pub(crate) const TIE_PARAMETER_RANGE: &str = "tie parameter must be positive and finite";
+pub(crate) const RAO_KUPPER_TIE_PARAMETER_RANGE: &str =
+    "tie parameter must be finite and at least 1";
 pub(crate) const WEIGHTS_RANGE: &str = "weights must be finite and non-negative";
 pub(crate) const Y_WEIGHTS_LENGTH: &str = "y and weights must match the number of pairs";
 
