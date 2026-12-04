@@ -120,10 +120,43 @@ def test_validation_errors():
 def test_public_api_is_minimal():
     model = Thurstone()
 
-    for name in ("coef", "loglik", "coefficient_table", "get_params", "sample"):
+    for name in ("coef", "loglik", "coefficient_table", "get_params"):
         assert not hasattr(model, name)
     assert not hasattr(model.abilities, "ability")
     assert not hasattr(model.abilities, "se")
+
+
+def test_sampling_is_reproducible_and_returns_complete_rankings():
+    model = Thurstone().fit(_comparisons(), _outcomes(60))
+
+    rankings = model.sample(5, seed=42)
+    assert rankings == model.sample(5, seed=42)
+    assert len(rankings) == 5
+    for ranking in rankings:
+        assert sorted(ranking) == ["a", "b", "c"]
+
+
+def test_sampling_rejects_invalid_arguments():
+    model = Thurstone().fit(_comparisons(), _outcomes(60))
+
+    with pytest.raises(RuntimeError, match="fit must be called"):
+        Thurstone().sample()
+
+    with pytest.raises(ValueError, match="n_samples must be"):
+        model.sample(-1)
+
+    with pytest.raises(TypeError, match="seed must be an integer"):
+        model.sample(seed=1.5)  # type: ignore[arg-type]
+
+    with pytest.raises(ValueError, match="seed must be between"):
+        model.sample(seed=2**64)
+
+
+def test_sampling_favours_stronger_player():
+    model = Thurstone().fit(_comparisons(), _outcomes(60))
+
+    winners = [ranking[0] for ranking in model.sample(200, seed=7)]
+    assert winners.count("a") > winners.count("c")
 
 
 def test_custom_fit_options_still_work():

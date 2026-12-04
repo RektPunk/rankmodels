@@ -190,6 +190,12 @@ def thurstone_log_prob(
     y: Sequence[float],
     weights: Sequence[float],
 ) -> list[float]: ...
+def thurstone_sample(
+    abilities: Sequence[float],
+    levels: Sequence[str],
+    n_samples: int = 1,
+    seed: int = 42,
+) -> list[list[str]]: ...
 def mallows_fit(rankings: Sequence[Sequence[str]]) -> MallowsFit: ...
 def mallows_log_prob(
     rankings: Sequence[Sequence[str]], center: Sequence[str], phi: float

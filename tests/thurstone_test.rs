@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use rankmodels::thurstone::model::{FitOptions, ThurstoneDesign, fit, log_prob, predict};
+use rankmodels::thurstone::sampling::sample;
 
 fn make_design(
     rows: &[(&str, &str)],
@@ -171,4 +172,65 @@ fn rejects_invalid_inputs() {
         )
         .is_err()
     );
+}
+
+#[test]
+fn sampling_is_reproducible_and_complete() {
+    let levels = vec!["a".to_string(), "b".to_string(), "c".to_string()];
+    let abilities = vec![2.0, 0.5, 0.0];
+
+    let first = sample(&abilities, &levels, 5, 42).unwrap();
+    let second = sample(&abilities, &levels, 5, 42).unwrap();
+    assert_eq!(first, second);
+
+    for ranking in &first {
+        assert_eq!(ranking.len(), levels.len());
+        let unique: BTreeSet<_> = ranking.iter().collect();
+        assert_eq!(unique.len(), levels.len());
+    }
+}
+
+#[test]
+fn sampling_favours_stronger_player() {
+    let levels = vec!["a".to_string(), "b".to_string(), "c".to_string()];
+    let abilities = vec![2.0, 0.5, 0.0];
+
+    let rankings = sample(&abilities, &levels, 200, 7).unwrap();
+    let a_wins = rankings.iter().filter(|ranking| ranking[0] == "a").count();
+    let c_wins = rankings.iter().filter(|ranking| ranking[0] == "c").count();
+    assert!(a_wins > c_wins);
+}
+
+#[test]
+fn sampling_matches_pairwise_probabilities() {
+    let levels = vec!["a".to_string(), "b".to_string(), "c".to_string()];
+    let abilities = vec![1.5, 0.0, -1.0];
+    let n_samples = 20_000;
+    let rankings = sample(&abilities, &levels, n_samples, 11).unwrap();
+
+    let frequency = |first: &str, second: &str| {
+        let count = rankings
+            .iter()
+            .filter(|ranking| {
+                let first_position = ranking.iter().position(|item| item == first).unwrap();
+                let second_position = ranking.iter().position(|item| item == second).unwrap();
+                first_position < second_position
+            })
+            .count();
+        count as f64 / n_samples as f64
+    };
+
+    assert!((frequency("a", "b") - 0.933_192_798_731_141_9).abs() < 1e-2);
+    assert!((frequency("a", "c") - 0.993_790_334_722_649_5).abs() < 1e-2);
+    assert!((frequency("b", "c") - 0.841_344_746_068_542_9).abs() < 1e-2);
+}
+
+#[test]
+fn sampling_rejects_invalid_arguments() {
+    let levels = vec!["a".to_string(), "b".to_string()];
+
+    assert!(sample(&[0.0], &levels, 1, 1).is_err());
+    assert!(sample(&[0.0, f64::NAN], &levels, 1, 1).is_err());
+    let duplicate = vec!["a".to_string(), "a".to_string()];
+    assert!(sample(&[0.0, 0.0], &duplicate, 1, 1).is_err());
 }

@@ -7,12 +7,20 @@ from numpy.typing import NDArray
 from .constants import (
     COEF_PREFIX_PLAYER,
     DEFAULT_MAX_ITER,
+    DEFAULT_N_SAMPLES,
+    DEFAULT_SEED,
     DEFAULT_TOL,
     FIT_REQUIRED,
+    FIT_REQUIRED_SAMPLING,
     MISSING_COMPARISONS,
     Y_RANGE,
 )
-from .rankmodels import thurstone_fit, thurstone_log_prob, thurstone_predict
+from .rankmodels import (
+    thurstone_fit,
+    thurstone_log_prob,
+    thurstone_predict,
+    thurstone_sample,
+)
 from .utils import (
     abilities_from_coefficients,
     check_fitted,
@@ -22,6 +30,7 @@ from .utils import (
     pair_levels,
     pair_rows,
     prior_weights,
+    sample_args,
 )
 
 
@@ -145,3 +154,19 @@ class Thurstone:
         return mean_log_prob(
             self.log_prob(comparisons, y, weights), MISSING_COMPARISONS
         )
+
+    def sample(
+        self,
+        n_samples: int = DEFAULT_N_SAMPLES,
+        *,
+        seed: int = DEFAULT_SEED,
+    ) -> list[list[str]]:
+        """Draw complete rankings from the fitted Thurstone distribution."""
+        check_fitted(self._fitted, FIT_REQUIRED_SAMPLING)
+        count, drawn_seed = sample_args(n_samples, seed)
+        abilities = list(self.abilities.values())
+        levels = list(self.abilities)
+        return [
+            list(ranking)
+            for ranking in thurstone_sample(abilities, levels, count, drawn_seed)
+        ]

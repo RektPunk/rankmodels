@@ -216,6 +216,7 @@ print(model.converged)
 print(model.predict([("A", "B"), ("B", "C")]))
 print(model.log_prob(comparisons, y))
 print(model.score(comparisons, y))
+print(model.sample(3, seed=7))
 ```
 
 Fitted attributes:
@@ -232,8 +233,9 @@ Methods:
 - `predict(comparisons)`: return the fitted probability that the first player wins.
 - `log_prob(comparisons, y, weights=None)`: return each comparison's weighted Bernoulli log probability.
 - `score(comparisons, y, weights=None)`: return the mean fitted log probability.
+- `sample(n_samples=1, *, seed=42)`: draw complete rankings from the fitted Thurstone distribution.
 
-`tol` and `max_iter` are keyword-only constructor options. `Thurstone` does not provide `sample`.
+`tol` and `max_iter` are keyword-only constructor options.
 
 ## PlackettLuce
 

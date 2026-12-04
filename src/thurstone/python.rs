@@ -2,6 +2,7 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 use crate::thurstone::model::{FitOptions, ThurstoneDesign, ThurstoneFit, fit, log_prob, predict};
+use crate::thurstone::sampling::sample;
 
 #[pyclass(name = "ThurstoneFit")]
 #[derive(Clone)]
@@ -82,5 +83,18 @@ pub fn thurstone_log_prob(
     weights: Vec<f64>,
 ) -> PyResult<Vec<f64>> {
     py.detach(move || log_prob(&coefficients, &left, &right, &y, &weights))
+        .map_err(PyValueError::new_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (abilities, levels, n_samples=1, seed=42))]
+pub fn thurstone_sample(
+    py: Python<'_>,
+    abilities: Vec<f64>,
+    levels: Vec<String>,
+    n_samples: usize,
+    seed: u64,
+) -> PyResult<Vec<Vec<String>>> {
+    py.detach(move || sample(&abilities, &levels, n_samples, seed))
         .map_err(PyValueError::new_err)
 }

@@ -26,7 +26,9 @@ use plackett_luce::python::{
     plackett_luce_sample,
 };
 use rao_kupper::python::{PyRaoKupperFit, rao_kupper_fit, rao_kupper_log_prob, rao_kupper_predict};
-use thurstone::python::{PyThurstoneFit, thurstone_fit, thurstone_log_prob, thurstone_predict};
+use thurstone::python::{
+    PyThurstoneFit, thurstone_fit, thurstone_log_prob, thurstone_predict, thurstone_sample,
+};
 
 #[pymodule]
 fn rankmodels(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -67,6 +69,7 @@ fn rankmodels(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(thurstone_fit, m)?)?;
     m.add_function(wrap_pyfunction!(thurstone_predict, m)?)?;
     m.add_function(wrap_pyfunction!(thurstone_log_prob, m)?)?;
+    m.add_function(wrap_pyfunction!(thurstone_sample, m)?)?;
 
     Ok(())
 }
