@@ -340,6 +340,29 @@ Methods:
 - `score(rankings)`: return the mean log probability of the rankings.
 - `sample(n_samples=1, *, seed=42)`: draw complete rankings from the fitted Mallows distribution.
 
+## GeneralizedMallows
+
+`GeneralizedMallows` extends the Kendall distance Mallows model with one dispersion parameter per insertion stage. `phi[j]` controls the number of later-center items that move ahead of the item at center position `j`; the final item has no parameter. Each parameter is in `[0, 1]`, where `0` fixes that stage and `1` makes its insertion position uniform.
+
+```python
+from rankmodels import GeneralizedMallows
+
+model = GeneralizedMallows().fit(rankings)
+print(model.center)
+print(model.phi)  # stage-specific dispersion values
+print(model.log_prob(rankings))
+print(model.sample(3, seed=7))
+```
+
+The fit estimates the central ranking with the same Kemeny consensus procedure as `Mallows`, then estimates each stage parameter from its empirical inversion count. Thus the stage parameters are conditional MLEs for the selected center; the center is not jointly optimized with the stage-specific parameters.
+
+Methods:
+
+- `fit(rankings)`: estimate the center and stage parameters from complete rankings.
+- `log_prob(rankings)`: return each ranking's log probability.
+- `score(rankings)`: return mean log probability.
+- `sample(n_samples=1, *, seed=42)`: draw complete rankings from the fitted distribution.
+
 ## BabingtonSmith
 
 `BabingtonSmith` estimates a separate pairwise win probability for every item pair from complete rankings.
