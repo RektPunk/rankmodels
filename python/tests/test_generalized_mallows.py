@@ -57,6 +57,22 @@ def test_fit_recovers_central_ranking_and_stage_parameters():
     assert model.log_likelihood == pytest.approx(float(model.log_prob(rankings).sum()))
 
 
+def test_fit_log_likelihood_uses_center_relative_order():
+    rankings = [["c", "a", "b"], ["c", "a", "b"]]
+    model = GeneralizedMallows().fit(rankings)
+
+    assert model.center == ["c", "a", "b"]
+    assert model.log_likelihood == 0.0
+    assert model.log_likelihood == pytest.approx(float(model.log_prob(rankings).sum()))
+
+
+def test_fit_log_likelihood_matches_log_prob_for_non_sorted_center():
+    rankings = [["c", "a", "b"], ["c", "b", "a"], ["a", "c", "b"]]
+    model = GeneralizedMallows().fit(rankings)
+
+    assert model.log_likelihood == pytest.approx(float(model.log_prob(rankings).sum()))
+
+
 @pytest.mark.parametrize(
     "rankings",
     [
@@ -141,6 +157,31 @@ def test_sample_rejects_boolean_arguments():
         model.sample(cast(int, True))
     with pytest.raises(TypeError, match="seed"):
         model.sample(1, seed=cast(int, False))
+
+
+def test_log_prob_is_finite_for_tight_dispersion_and_many_items():
+    n_items = 200
+    center = [f"item-{i:03d}" for i in range(n_items)]
+    phi = [1e-3] * (n_items - 1)
+
+    values = generalized_mallows_log_prob([center], center, phi)
+
+    assert math.isfinite(values[0])
+
+
+def test_fit_is_finite_for_near_perfect_data_with_many_items():
+    n_items = 120
+    center = [f"item-{i:03d}" for i in range(n_items)]
+    swapped = center.copy()
+    swapped[0], swapped[1] = swapped[1], swapped[0]
+    rankings = [center] * 999 + [swapped]
+
+    model = GeneralizedMallows().fit(rankings)
+    log_probs = model.log_prob(rankings)
+
+    assert math.isfinite(model.log_likelihood)
+    assert np.all(np.isfinite(log_probs))
+    assert model.log_likelihood == pytest.approx(float(log_probs.sum()))
 
 
 def test_log_prob_rejects_empty_rankings():

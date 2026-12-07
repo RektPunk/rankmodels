@@ -327,7 +327,7 @@ print(model.sample(3, seed=7))
 Fitted attributes:
 
 - `center`: estimated central ranking.
-- `phi`: estimated dispersion. Larger values concentrate more mass on the center.
+- `phi`: dispersion in `[0, 1]` (`0` = center, `1` = uniform).
 - `distance`: total Kendall distance between the fitted center and the input rankings.
 - `log_likelihood`: fitted log likelihood.
 - `n_items`: number of items.

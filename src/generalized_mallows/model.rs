@@ -33,7 +33,7 @@ pub fn fit(rankings: &[Vec<String>]) -> Result<GeneralizedMallowsFit, String> {
         .enumerate()
         .map(|(stage, &count)| estimate_phi(count / encoded.len() as f64, n - stage - 1))
         .collect();
-    let log_likelihood = encoded
+    let log_likelihood = codes
         .iter()
         .map(|ranking| log_prob_encoded(ranking, &phi))
         .sum();
@@ -75,12 +75,13 @@ fn component_log_partition(phi: f64, max_inversions: usize) -> f64 {
     if phi == 0.0 {
         return 0.0;
     }
-    let max_log = max_inversions as f64 * phi.ln();
-    max_log
-        + (0..=max_inversions)
-            .map(|k| (k as f64 * phi.ln() - max_log).exp())
-            .sum::<f64>()
-            .ln()
+    let mut sum = 0.0;
+    let mut power = 1.0;
+    for _ in 0..=max_inversions {
+        sum += power;
+        power *= phi;
+    }
+    sum.ln()
 }
 
 pub(crate) fn log_prob_encoded(ranking: &[usize], phi: &[f64]) -> f64 {

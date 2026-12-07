@@ -117,6 +117,66 @@ fn fit_is_invariant_to_input_order() {
 }
 
 #[test]
+fn fit_log_likelihood_uses_center_relative_order() {
+    let data = rankings(&[&["c", "a", "b"], &["c", "a", "b"]]);
+    let fitted = fit(&data).unwrap();
+
+    assert_eq!(fitted.center, ["c", "a", "b"]);
+    assert_eq!(fitted.phi, [0.0, 0.0]);
+    assert_eq!(fitted.log_likelihood, 0.0);
+}
+
+#[test]
+fn fit_log_likelihood_matches_log_prob_for_non_sorted_center() {
+    let data = rankings(&[&["c", "a", "b"], &["c", "b", "a"], &["a", "c", "b"]]);
+    let fitted = fit(&data).unwrap();
+    let expected: f64 = log_prob(&data, &fitted.center, &fitted.phi)
+        .unwrap()
+        .iter()
+        .sum();
+
+    assert!((fitted.log_likelihood - expected).abs() < 1e-12);
+}
+
+#[test]
+fn log_prob_is_finite_for_tight_dispersion_and_many_items() {
+    let center: Vec<String> = (0..200).map(|index| format!("i{index:03}")).collect();
+    let phi = vec![1e-3; center.len() - 1];
+    let actual = log_prob(std::slice::from_ref(&center), &center, &phi).unwrap()[0];
+    let expected: f64 = (0..center.len() - 1)
+        .map(|stage| {
+            let max_inversions = center.len() - stage - 1;
+            (0..=max_inversions)
+                .map(|k| phi[stage].powi(k as i32))
+                .sum::<f64>()
+                .ln()
+        })
+        .sum();
+
+    assert!(actual.is_finite());
+    assert!((actual + expected).abs() < 1e-9);
+}
+
+#[test]
+fn fit_is_finite_for_near_perfect_data_with_many_items() {
+    let center: Vec<String> = (0..120).map(|index| format!("i{index:03}")).collect();
+    let mut swapped = center.clone();
+    swapped.swap(0, 1);
+    let mut data = vec![center; 999];
+    data.push(swapped);
+
+    let fitted = fit(&data).unwrap();
+    let recomputed: f64 = log_prob(&data, &fitted.center, &fitted.phi)
+        .unwrap()
+        .iter()
+        .sum();
+
+    assert!(fitted.log_likelihood.is_finite());
+    assert!(recomputed.is_finite());
+    assert!((fitted.log_likelihood - recomputed).abs() < 1e-9);
+}
+
+#[test]
 fn fit_supports_more_than_exact_center_limit() {
     let center: Vec<String> = (0..21).map(|index| format!("i{index:02}")).collect();
     let fitted = fit(&vec![center.clone(); 3]).unwrap();
