@@ -85,6 +85,15 @@ fn fit_recovers_known_heterogeneous_stage_parameters() {
 }
 
 #[test]
+fn fit_refines_center_for_stage_weighted_data() {
+    let center = ["item001", "item002", "item000"].map(str::to_string);
+    let data = sample(&center, &[0.85, 0.15], 2000, 1603).unwrap();
+    let fitted = fit(&data).unwrap();
+
+    assert_eq!(fitted.center, center);
+}
+
+#[test]
 fn fit_rejects_empty_incomplete_and_duplicate_rankings() {
     assert!(fit(&[]).is_err());
     assert!(fit(&[vec![]]).is_err());

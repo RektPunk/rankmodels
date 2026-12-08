@@ -6,8 +6,11 @@ from typing import cast
 
 import numpy as np
 import pytest
-from rankmodels import GeneralizedMallows
-from rankmodels.rankmodels import generalized_mallows_log_prob
+from rankmodels import GeneralizedMallows, Mallows
+from rankmodels.rankmodels import (
+    generalized_mallows_log_prob,
+    generalized_mallows_sample,
+)
 
 
 def weighted_rankings(center: list[str], phi: list[float]) -> list[list[str]]:
@@ -71,6 +74,29 @@ def test_fit_log_likelihood_matches_log_prob_for_non_sorted_center():
     model = GeneralizedMallows().fit(rankings)
 
     assert model.log_likelihood == pytest.approx(float(model.log_prob(rankings).sum()))
+
+
+def test_fit_refines_center_for_stage_weighted_data():
+    center = ["item006", "item000", "item004", "item002"]
+    phi = [0.853, 0.712, 0.619]
+    rankings = generalized_mallows_sample(center, phi, 2000, seed=1603)
+    model = GeneralizedMallows().fit(rankings)
+
+    assert model.center == center
+    assert model.log_likelihood == pytest.approx(float(model.log_prob(rankings).sum()))
+
+
+def test_fit_is_not_worse_than_the_mallows_center():
+    center = ["c", "a", "b"]
+    rankings = generalized_mallows_sample(center, [0.85, 0.15], 2000, seed=603)
+    model = GeneralizedMallows().fit(rankings)
+    mallows_center = Mallows().fit(rankings).center
+    mallows_log_likelihood = float(
+        np.sum(generalized_mallows_log_prob(rankings, mallows_center, model.phi))
+    )
+
+    assert model.center == center
+    assert model.log_likelihood >= mallows_log_likelihood - 1e-9
 
 
 @pytest.mark.parametrize(

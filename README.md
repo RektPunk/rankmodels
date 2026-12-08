@@ -363,7 +363,7 @@ print(model.log_prob(rankings))
 print(model.sample(3, seed=7))
 ```
 
-The fit estimates the central ranking with the same Kemeny consensus procedure as `Mallows`, then estimates each stage parameter from its empirical inversion count. Thus the stage parameters are conditional MLEs for the selected center; the center is not jointly optimized with the stage-specific parameters.
+The fit starts from the same Kemeny consensus center as `Mallows` and then refines that center by hill climbing over insertion moves. Each candidate center re-estimates the stage parameters from its empirical inversion counts, so the search maximizes the profile log-likelihood and never accepts a move that lowers it. The returned stage parameters are conditional MLEs for the refined center.
 
 Methods:
 
