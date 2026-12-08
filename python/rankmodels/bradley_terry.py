@@ -4,17 +4,8 @@ from typing import Self
 import numpy as np
 from numpy.typing import NDArray
 
-from .constants import (
-    COEF_PREFIX_PLAYER,
-    DEFAULT_MAX_ITER,
-    DEFAULT_N_SAMPLES,
-    DEFAULT_SEED,
-    DEFAULT_TOL,
-    FIT_REQUIRED,
-    FIT_REQUIRED_SAMPLING,
-    MISSING_COMPARISONS,
-    Y_RANGE,
-)
+from .base import ComparisonModel
+from .constants import COEF_PREFIX_PLAYER, DEFAULT_N_SAMPLES, DEFAULT_SEED
 from .rankmodels import (
     bradley_terry_fit,
     bradley_terry_log_prob,
@@ -23,8 +14,6 @@ from .rankmodels import (
 )
 from .utils import (
     abilities_from_coefficients,
-    check_fitted,
-    float_vector,
     mean_log_prob,
     pair_columns,
     pair_levels,
@@ -34,39 +23,7 @@ from .utils import (
 )
 
 
-def _outcomes(values: Sequence[float], length: int) -> list[float]:
-    result = float_vector(values, "y", length)
-    if any(not 0.0 <= value <= 1.0 for value in result):
-        raise ValueError(Y_RANGE)
-    return result
-
-
-class BradleyTerry:
-    coefficients: dict[str, float]
-    abilities: dict[str, float]
-    ability_se: dict[str, float]
-    log_likelihood: float
-    converged: bool
-    _tol: float
-    _max_iter: int
-    _fitted: bool
-    _coefficients: list[float]
-    _positions: dict[str, int]
-
-    def __init__(
-        self, *, tol: float = DEFAULT_TOL, max_iter: int = DEFAULT_MAX_ITER
-    ) -> None:
-        self._tol = float(tol)
-        self._max_iter = int(max_iter)
-        self.coefficients = {}
-        self.abilities = {}
-        self.ability_se = {}
-        self.log_likelihood = float("nan")
-        self.converged = False
-        self._fitted = False
-        self._coefficients = []
-        self._positions = {}
-
+class BradleyTerry(ComparisonModel):
     def fit(
         self,
         comparisons: Sequence[Sequence[str]],
@@ -74,9 +31,9 @@ class BradleyTerry:
         weights: Sequence[float] | None = None,
     ) -> Self:
         """Estimate player abilities from ``(first, second)`` comparisons."""
-        rows = pair_rows(comparisons, noun="player", missing=MISSING_COMPARISONS)
+        rows = pair_rows(comparisons)
         levels = pair_levels(rows)
-        outcomes = _outcomes(y, len(rows))
+        outcomes = self.float_outcomes(y, len(rows))
         observation_weights = prior_weights(weights, len(rows))
 
         coef_names = [f"{COEF_PREFIX_PLAYER}{player}" for player in levels[:-1]]
@@ -107,14 +64,16 @@ class BradleyTerry:
         )
         self.log_likelihood = float(result.log_likelihood)
         self.converged = bool(result.converged)
+        self.n_items = len(levels)
+        self.n_rankings = len(rows)
         self._fitted = True
         return self
 
     def _pair_indices(
         self, comparisons: Sequence[Sequence[str]]
     ) -> tuple[list[int], list[int]]:
-        check_fitted(self._fitted, FIT_REQUIRED)
-        rows = pair_rows(comparisons, noun="player", missing=MISSING_COMPARISONS)
+        self.check_fitted()
+        rows = pair_rows(comparisons)
         unknown = {player for pair in rows for player in pair} - set(self.abilities)
         if unknown:
             raise ValueError(f"unknown player '{min(unknown)}'")
@@ -135,7 +94,7 @@ class BradleyTerry:
     ) -> NDArray[np.float64]:
         """Return each comparison's fitted weighted Bernoulli log probability."""
         left, right = self._pair_indices(comparisons)
-        outcomes = _outcomes(y, len(left))
+        outcomes = self.float_outcomes(y, len(left))
         observation_weights = prior_weights(weights, len(left))
         return np.asarray(
             bradley_terry_log_prob(
@@ -151,9 +110,7 @@ class BradleyTerry:
         weights: Sequence[float] | None = None,
     ) -> float:
         """Return the mean fitted log probability, including observation weights."""
-        return mean_log_prob(
-            self.log_prob(comparisons, y, weights), MISSING_COMPARISONS
-        )
+        return mean_log_prob(self.log_prob(comparisons, y, weights))
 
     def sample(
         self,
@@ -162,7 +119,7 @@ class BradleyTerry:
         seed: int = DEFAULT_SEED,
     ) -> list[list[str]]:
         """Draw complete rankings from the fitted Bradley-Terry distribution."""
-        check_fitted(self._fitted, FIT_REQUIRED_SAMPLING)
+        self.check_fitted()
         count, drawn_seed = sample_args(n_samples, seed)
         abilities = list(self.abilities.values())
         levels = list(self.abilities)

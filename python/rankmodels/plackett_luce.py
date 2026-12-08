@@ -4,16 +4,8 @@ from typing import Self
 import numpy as np
 from numpy.typing import NDArray
 
-from .constants import (
-    DEFAULT_MAX_ITER,
-    DEFAULT_N_SAMPLES,
-    DEFAULT_SEED,
-    DEFAULT_TOL,
-    FIT_REQUIRED_EVALUATION,
-    FIT_REQUIRED_SAMPLING,
-    MISSING_COMPARISONS,
-    MISSING_RANKINGS,
-)
+from .base import ComparisonModel
+from .constants import DEFAULT_MAX_ITER, DEFAULT_N_SAMPLES, DEFAULT_SEED, DEFAULT_TOL
 from .rankmodels import (
     plackett_luce_fit,
     plackett_luce_log_prob,
@@ -22,7 +14,6 @@ from .rankmodels import (
 )
 from .utils import (
     abilities_from_coefficients,
-    check_fitted,
     mean_log_prob,
     pair_columns,
     pair_rows,
@@ -33,33 +24,17 @@ from .utils import (
 COEF_PREFIX_ITEM = "item:"
 
 
-class PlackettLuce:
-    coefficients: dict[str, float]
-    abilities: dict[str, float]
-    ability_se: dict[str, float]
+class PlackettLuce(ComparisonModel):
     items: list[str]
-    log_likelihood: float
-    converged: bool
-    _tol: float
-    _max_iter: int
-    _fitted: bool
-    _coefficients: list[float]
-    _positions: dict[str, int]
 
     def __init__(
-        self, *, tol: float = DEFAULT_TOL, max_iter: int = DEFAULT_MAX_ITER
+        self,
+        *,
+        tol: float = DEFAULT_TOL,
+        max_iter: int = DEFAULT_MAX_ITER,
     ) -> None:
-        self._tol = float(tol)
-        self._max_iter = int(max_iter)
-        self.coefficients = {}
-        self.abilities = {}
-        self.ability_se = {}
+        super().__init__(tol=tol, max_iter=max_iter)
         self.items = []
-        self.log_likelihood = float("nan")
-        self.converged = False
-        self._fitted = False
-        self._coefficients = []
-        self._positions = {}
 
     def fit(self, rankings: Sequence[Sequence[str]]) -> Self:
         """Estimate item strengths from complete or top-k rankings."""
@@ -82,14 +57,16 @@ class PlackettLuce:
         )
         self.log_likelihood = float(result.log_likelihood)
         self.converged = bool(result.converged)
+        self.n_items = len(self.items)
+        self.n_rankings = len(rows)
         self._fitted = True
         return self
 
     def _pair_indices(
         self, comparisons: Sequence[Sequence[str]]
     ) -> tuple[list[int], list[int]]:
-        check_fitted(self._fitted, FIT_REQUIRED_EVALUATION)
-        rows = pair_rows(comparisons, noun="item", missing=MISSING_COMPARISONS)
+        self.check_fitted()
+        rows = pair_rows(comparisons)
         unknown = {item for pair in rows for item in pair} - set(self.abilities)
         if unknown:
             raise ValueError("comparison contains an unknown item")
@@ -104,7 +81,7 @@ class PlackettLuce:
 
     def log_prob(self, rankings: Sequence[Sequence[str]]) -> NDArray[np.float64]:
         """Return the log probability of each ranking."""
-        check_fitted(self._fitted, FIT_REQUIRED_EVALUATION)
+        self.check_fitted()
         rows = ranking_rows(rankings)
         return np.asarray(
             plackett_luce_log_prob(rows, self._coefficients, self.items), dtype=float
@@ -112,13 +89,16 @@ class PlackettLuce:
 
     def score(self, rankings: Sequence[Sequence[str]]) -> float:
         """Return the mean log probability of the rankings."""
-        return mean_log_prob(self.log_prob(rankings), MISSING_RANKINGS)
+        return mean_log_prob(self.log_prob(rankings))
 
     def sample(
-        self, n_samples: int = DEFAULT_N_SAMPLES, *, seed: int = DEFAULT_SEED
+        self,
+        n_samples: int = DEFAULT_N_SAMPLES,
+        *,
+        seed: int = DEFAULT_SEED,
     ) -> list[list[str]]:
         """Draw complete rankings from the fitted Plackett-Luce distribution."""
-        check_fitted(self._fitted, FIT_REQUIRED_SAMPLING)
+        self.check_fitted()
         count, drawn_seed = sample_args(n_samples, seed)
         return [
             list(ranking)

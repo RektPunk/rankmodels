@@ -106,7 +106,7 @@ def test_abilities_and_standard_errors():
 
 
 def test_validation_errors():
-    with pytest.raises(ValueError, match="at least one comparison"):
+    with pytest.raises(ValueError, match="at least one ranking or comparison"):
         RaoKupper().fit([], [])
 
     with pytest.raises(TypeError):

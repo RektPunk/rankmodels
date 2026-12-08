@@ -3,11 +3,7 @@ from collections.abc import Sequence
 import numpy as np
 from numpy.typing import NDArray
 
-from .constants import (
-    FIT_REQUIRED,
-    MISSING_RANKINGS,
-)
-
+MISSING_DATA = "input must contain at least one ranking or comparison"
 MAX_SEED = 2**64 - 1
 N_SAMPLES_ERROR = "n_samples must be a non-negative integer"
 SEED_TYPE_ERROR = "seed must be an integer"
@@ -39,35 +35,30 @@ def prior_weights(values: Sequence[float] | None, length: int) -> list[float]:
     return result
 
 
-def check_fitted(fitted: bool, message: str = FIT_REQUIRED) -> None:
-    if not fitted:
-        raise RuntimeError(message)
-
-
 def ranking_rows(
     rankings: Sequence[Sequence[str]], *, required: bool = True
 ) -> list[list[str]]:
     rows = [[str(item) for item in ranking] for ranking in rankings]
     if required and not rows:
-        raise ValueError(MISSING_RANKINGS)
+        raise ValueError(MISSING_DATA)
     return rows
 
 
-def pair_rows(
-    comparisons: Sequence[Sequence[str]], *, noun: str, missing: str
-) -> list[Pair]:
+def pair_rows(comparisons: Sequence[Sequence[str]]) -> list[Pair]:
     rows: list[Pair] = []
     for comparison in comparisons:
         try:
             first, second = comparison
         except (TypeError, ValueError) as error:
-            raise ValueError(f"each comparison must be a pair of {noun}s") from error
+            raise ValueError(
+                "each comparison must be a pair of players or items"
+            ) from error
         first, second = str(first), str(second)
         if first == second:
-            raise ValueError(f"a {noun} cannot be compared with itself")
+            raise ValueError("a player or item cannot be compared with itself")
         rows.append((first, second))
     if not rows:
-        raise ValueError(missing)
+        raise ValueError(MISSING_DATA)
     return rows
 
 
@@ -116,7 +107,7 @@ def sample_args(n_samples: int, seed: int) -> tuple[int, int]:
     return int(n_samples), int(seed)
 
 
-def mean_log_prob(values: NDArray[np.float64], message: str) -> float:
+def mean_log_prob(values: NDArray[np.float64]) -> float:
     if values.size == 0:
-        raise ValueError(message)
+        raise ValueError(MISSING_DATA)
     return float(values.mean())

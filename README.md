@@ -72,6 +72,8 @@ Fitted attributes:
 - `ability_se`: standard error for every player. The baseline player is `0.0`.
 - `log_likelihood`: fitted log likelihood.
 - `converged`: whether the fitting algorithm converged.
+- `n_items`: number of players.
+- `n_rankings`: number of comparison rows.
 
 Methods:
 
@@ -121,6 +123,8 @@ Fitted attributes:
 - `ability_se`: standard error for every player. The baseline player is `0.0`.
 - `log_likelihood`: fitted log likelihood.
 - `converged`: whether the fitting algorithm converged.
+- `n_items`: number of players.
+- `n_rankings`: number of comparison rows.
 
 Methods:
 
@@ -162,6 +166,8 @@ print(model.tie_parameter)  # nu > 0
 print(model.tie_parameter_se)
 print(model.log_likelihood)
 print(model.converged)
+print(model.n_items)
+print(model.n_rankings)
 
 print(model.predict([("A", "B"), ("B", "C")]))  # columns: first, tie, second
 print(model.log_prob(comparisons, outcome, weights))
@@ -177,6 +183,8 @@ Fitted attributes:
 - `tie_parameter_se`: standard error of `nu`.
 - `log_likelihood`: fitted log likelihood.
 - `converged`: whether the fitting algorithm converged.
+- `n_items`: number of players.
+- `n_rankings`: number of comparison rows.
 
 Methods:
 
@@ -217,6 +225,8 @@ print(model.tie_parameter)  # theta >= 1
 print(model.tie_parameter_se)
 print(model.log_likelihood)
 print(model.converged)
+print(model.n_items)
+print(model.n_rankings)
 
 print(model.predict([("A", "B"), ("B", "C")]))  # columns: first, tie, second
 print(model.log_prob(comparisons, outcome, weights))
@@ -232,6 +242,8 @@ Fitted attributes:
 - `tie_parameter_se`: standard error of `theta`.
 - `log_likelihood`: fitted log likelihood.
 - `converged`: whether the fitting algorithm converged.
+- `n_items`: number of players.
+- `n_rankings`: number of comparison rows.
 
 Methods:
 
@@ -284,6 +296,8 @@ Fitted attributes:
 - `items`: all item names used by the model. The baseline item is last.
 - `log_likelihood`: fitted log likelihood.
 - `converged`: whether the fitting algorithm converged.
+- `n_items`: number of items.
+- `n_rankings`: number of input rankings.
 
 Methods:
 
@@ -359,11 +373,21 @@ model = GeneralizedMallows().fit(rankings)
 
 print(model.center)
 print(model.phi)  # stage-specific dispersion values
+print(model.n_items)
+print(model.n_rankings)
 print(model.log_prob(rankings))
 print(model.sample(3, seed=7))
 ```
 
 The fit starts from the same Kemeny consensus center as `Mallows` and then refines that center by hill climbing over insertion moves. Each candidate center re-estimates the stage parameters from its empirical inversion counts, so the search maximizes the profile log-likelihood and never accepts a move that lowers it. The returned stage parameters are conditional MLEs for the refined center.
+
+Fitted attributes:
+
+- `center`: estimated central ranking.
+- `phi`: stage-specific dispersion values in `[0, 1]`.
+- `log_likelihood`: fitted log likelihood.
+- `n_items`: number of items.
+- `n_rankings`: number of input rankings.
 
 Methods:
 
@@ -392,9 +416,11 @@ model = BabingtonSmith().fit(rankings)
 print(model.items)  # item order used by probabilities
 print(model.probabilities)  # {('coffee', 'juice'): ..., ('juice', 'coffee'): ..., ...}
 print(model.probabilities[("juice", "coffee")])
+print(model.n_items)
 print(model.n_rankings)
 print(model.log_likelihood)
 
+print(model.predict([("tea", "coffee"), ("coffee", "juice")]))
 print(model.log_prob(rankings))
 print(model.score(rankings))
 print(model.sample(3, seed=7))
@@ -404,17 +430,17 @@ Fitted attributes:
 
 - `items`: item names in the order used by `probabilities`.
 - `probabilities`: estimated pairwise win probabilities keyed by ordered pairs. Both `("coffee", "juice")` and `("juice", "coffee")` are present, with `p(b, a) = 1 - p(a, b)`. Self-pairs are omitted.
+- `n_items`: number of items.
 - `n_rankings`: number of input rankings.
 - `log_likelihood`: sum of the unnormalized pairwise log weights.
 
 Methods:
 
 - `fit(rankings)`: estimate each pairwise win probability.
+- `predict(comparisons)`: return the fitted probability that the first item beats the second.
 - `log_prob(rankings)`: return each ranking's **unnormalized** pairwise log weight.
 - `score(rankings)`: return the mean unnormalized pairwise log weight.
 - `sample(n_samples=1, *, seed=42)`: draw complete rankings from the normalized product distribution.
-
-`BabingtonSmith` does not provide `predict`.
 
 ### Babington-Smith semantics
 
