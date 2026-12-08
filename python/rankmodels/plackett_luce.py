@@ -4,7 +4,7 @@ from typing import Self
 import numpy as np
 from numpy.typing import NDArray
 
-from .base import ComparisonModel
+from .base import Model
 from .constants import DEFAULT_MAX_ITER, DEFAULT_N_SAMPLES, DEFAULT_SEED, DEFAULT_TOL
 from .rankmodels import (
     plackett_luce_fit,
@@ -24,8 +24,16 @@ from .utils import (
 COEF_PREFIX_ITEM = "item:"
 
 
-class PlackettLuce(ComparisonModel):
+class PlackettLuce(Model):
+    coefficients: dict[str, float]
+    abilities: dict[str, float]
+    ability_se: dict[str, float]
+    converged: bool
     items: list[str]
+    _tol: float
+    _max_iter: int
+    _coefficients: list[float]
+    _positions: dict[str, int]
 
     def __init__(
         self,
@@ -33,8 +41,16 @@ class PlackettLuce(ComparisonModel):
         tol: float = DEFAULT_TOL,
         max_iter: int = DEFAULT_MAX_ITER,
     ) -> None:
-        super().__init__(tol=tol, max_iter=max_iter)
+        super().__init__()
+        self._tol = float(tol)
+        self._max_iter = int(max_iter)
+        self.coefficients = {}
+        self.abilities = {}
+        self.ability_se = {}
+        self.converged = False
         self.items = []
+        self._coefficients = []
+        self._positions = {}
 
     def fit(self, rankings: Sequence[Sequence[str]]) -> Self:
         """Estimate item strengths from complete or top-k rankings."""
