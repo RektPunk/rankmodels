@@ -1,11 +1,12 @@
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 
 use crate::babington_smith::model::validate_probabilities;
-use crate::constants::{
-    MATCH_MATRIX_ITEMS, MAX_EXACT_ITEMS, MCMC_BURN_IN_FACTOR, MCMC_THIN_FACTOR,
-};
+use crate::constants::{MATCH_MATRIX_ITEMS, MAX_EXACT_ITEMS};
 use crate::numeric::logsumexp;
 use crate::ranking::validate_unique;
+
+const MCMC_BURN_IN_FACTOR: usize = 20;
+const MCMC_THIN_FACTOR: usize = 2;
 
 fn pick(logits: &[f64], items: &[usize], rng: &mut StdRng) -> usize {
     let maximum = logits.iter().copied().fold(f64::NEG_INFINITY, f64::max);

@@ -10,7 +10,6 @@ from .constants import (
     FIT_REQUIRED,
     FIT_REQUIRED_SAMPLING,
     MISSING_RANKINGS,
-    NEUTRAL_PROBABILITY,
 )
 from .rankmodels import (
     babington_smith_fit,
@@ -18,6 +17,8 @@ from .rankmodels import (
     babington_smith_sample,
 )
 from .utils import check_fitted, mean_log_prob, ranking_rows, sample_args
+
+NEUTRAL_PROBABILITY = 0.5
 
 
 class BabingtonSmith:

@@ -1,4 +1,8 @@
-use crate::constants::{DIMENSION_MISMATCH, EPS, FINITE_MATRIX, SINGULAR_MATRIX};
+use crate::constants::EPS;
+
+const DIMENSION_MISMATCH: &str = "matrix and vector dimensions do not match";
+const FINITE_MATRIX: &str = "matrix and vector must contain finite numbers";
+const SINGULAR_MATRIX: &str = "singular matrix";
 
 type Matrix = Vec<Vec<f64>>;
 

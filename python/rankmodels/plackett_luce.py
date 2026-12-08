@@ -5,7 +5,6 @@ import numpy as np
 from numpy.typing import NDArray
 
 from .constants import (
-    COEF_PREFIX_ITEM,
     DEFAULT_MAX_ITER,
     DEFAULT_N_SAMPLES,
     DEFAULT_SEED,
@@ -30,6 +29,8 @@ from .utils import (
     ranking_rows,
     sample_args,
 )
+
+COEF_PREFIX_ITEM = "item:"
 
 
 class PlackettLuce:

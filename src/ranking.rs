@@ -1,9 +1,13 @@
 use std::collections::HashMap;
 
-use crate::constants::{
-    DUPLICATE_ITEMS, EMPTY_RANKING, MIN_ITEMS, MISSING_RANKINGS, SAME_ITEMS, UNIQUE_ITEMS,
-    UNKNOWN_ITEM, min_items_error,
-};
+use crate::constants::{MIN_ITEMS, min_items_error};
+
+const MISSING_RANKINGS: &str = "rankings must contain at least one ranking";
+const SAME_ITEMS: &str = "each ranking must contain the same items";
+const DUPLICATE_ITEMS: &str = "rankings must not contain duplicate items";
+const EMPTY_RANKING: &str = "each ranking must contain at least one item";
+const UNKNOWN_ITEM: &str = "ranking contains an unknown item";
+const UNIQUE_ITEMS: &str = "items must be unique";
 
 /// Canonicalize the first ranking into a sorted item list and encode every
 /// ranking against it. `model` is only used in the minimum-size error message.

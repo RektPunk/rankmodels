@@ -1,12 +1,14 @@
 use crate::constants::{
     DEFAULT_MAX_ITER, DEFAULT_TOL, EPS, FINITE_COEFFICIENTS, MAX_ABILITY, MAX_ITER_ERROR,
-    MAX_LOG_TIE, MIN_LOG_TIE, MISSING_COMPARISONS, OUTCOME_RANGE, OUTCOME_WEIGHTS_LENGTH,
-    PAIR_COLUMN, PAIR_LENGTH, PLAYER_PREFIX, RAO_KUPPER_TIE_PARAMETER_RANGE, RIDGE,
-    SELF_COMPARISON, TOL_ERROR, WEIGHTS_RANGE, min_items_error,
+    MAX_LOG_TIE, MISSING_COMPARISONS, OUTCOME_RANGE, OUTCOME_WEIGHTS_LENGTH, PAIR_COLUMN,
+    PAIR_LENGTH, PLAYER_PREFIX, RIDGE, SELF_COMPARISON, TOL_ERROR, WEIGHTS_RANGE, min_items_error,
 };
 use crate::linalg::solve;
 use crate::numeric::{logistic, standard_errors};
 use crate::ranking::validate_unique;
+
+const MIN_LOG_TIE: f64 = 1e-8;
+const RAO_KUPPER_TIE_PARAMETER_RANGE: &str = "tie parameter must be finite and at least 1";
 
 type Probabilities = (Vec<f64>, Vec<f64>, Vec<f64>);
 type FitParameters = (Vec<f64>, f64, Vec<f64>, f64, bool);

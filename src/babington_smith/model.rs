@@ -1,8 +1,12 @@
-use crate::constants::{
-    COMPLEMENT_TOL, EPS, MATCH_MATRIX_ITEMS, MATRIX_SQUARE, MIN_ITEMS, NEUTRAL_PROBABILITY,
-    PAIR_PROB_COMPLEMENTARY, PAIR_PROB_RANGE, SMOOTHING_COUNT, min_items_error,
-};
+use crate::constants::{EPS, MATCH_MATRIX_ITEMS, MIN_ITEMS, min_items_error};
 use crate::ranking::{encode_against, encode_rankings, pairwise_wins};
+
+const COMPLEMENT_TOL: f64 = 1e-8;
+const NEUTRAL_PROBABILITY: f64 = 0.5;
+const SMOOTHING_COUNT: f64 = 0.5;
+const MATRIX_SQUARE: &str = "probability matrix must be square";
+const PAIR_PROB_RANGE: &str = "pairwise probabilities must be in (0, 1)";
+const PAIR_PROB_COMPLEMENTARY: &str = "pairwise probabilities must be complementary";
 
 #[derive(Clone, Debug)]
 pub struct BabingtonSmithFit {

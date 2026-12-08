@@ -5,13 +5,14 @@ from numpy.typing import NDArray
 
 from .constants import (
     FIT_REQUIRED,
-    MAX_SEED,
     MISSING_RANKINGS,
-    N_SAMPLES_ERROR,
-    SEED_RANGE_ERROR,
-    SEED_TYPE_ERROR,
-    WEIGHTS_RANGE,
 )
+
+MAX_SEED = 2**64 - 1
+N_SAMPLES_ERROR = "n_samples must be a non-negative integer"
+SEED_TYPE_ERROR = "seed must be an integer"
+SEED_RANGE_ERROR = "seed must be between 0 and 2**64 - 1"
+WEIGHTS_RANGE = "weights must be finite and non-negative"
 
 Pair = tuple[str, str]
 
