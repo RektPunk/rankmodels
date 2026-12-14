@@ -2,19 +2,19 @@ import numpy as np
 from typing import Self
 from dataclasses import dataclass
 from collections.abc import Sequence
-from .babington_smith import BabingtonSmith
-from .utils import ranking_rows
+from rankmodels import BabingtonSmith
+from rankmodels.utils import ranking_rows
 
 
 NEUTRAL_PROBABILITY = 0.25
 MIN_ITEMS = 5
 
 
-class BradleyTerryMallows(BabingtonSmith):
+class MallowsBradleyTerry(BabingtonSmith):
     def fit(self, rankings: Sequence[Sequence[str]]) -> Self:
         """Estimate each pairwise probability from complete rankings."""
         rows = ranking_rows(rankings)
-        result = bradley_terry_mallows_fit(rows)
+        result = mallows_bradley_terry_fit(rows)
 
         self.items = [str(item) for item in result.items]
         self._index = {item: index for index, item in enumerate(self.items)}
@@ -35,14 +35,14 @@ class BradleyTerryMallows(BabingtonSmith):
 
 
 @dataclass
-class BradleyTerryMallowsFit:
+class MallowsBradleyTerryFit:
     items: list
     probabilities: list
     n_rankings: int
     log_likelihood: float
 
 
-def bradley_terry_mallows_fit(rows):
+def mallows_bradley_terry_fit(rows):
     (items, encoded) = encode_rankings(rows, "Babington Smith")
     m = len(items)
     wins = pairwise_wins(encoded)
@@ -50,13 +50,12 @@ def bradley_terry_mallows_fit(rows):
 
     parameters = [[NEUTRAL_PROBABILITY] * m]
     for first in range(m):
-        estimate = sum(wins[first][first + 1:]) + sum(wins[first][:first + 1])/ \
-            (np.sum(1 / (np.array(parameters).T + np.array(parameters)) * np.triu(np.ones((m, m)))) * total).item()
+        estimate = 2 * (sum(wins[first][first + 1:]) + sum(wins[first][:first + 1])) / (total * m * (m-1))
         parameters[0][first] = estimate
     probabilities = np.tile(parameters, m).reshape(m,m) / (np.array(parameters).T + np.array(parameters))
     terms = np.log(probabilities)
 
-    return BradleyTerryMallowsFit(
+    return MallowsBradleyTerryFit(
         items=items,
         probabilities=probabilities,
         n_rankings=len(encoded),
@@ -115,5 +114,5 @@ if __name__ == '__main__':
         [2, 1, 0, 4, 3]],
         )
 
-    model = BradleyTerryMallows().fit([[item_names[item] for item in ranking] for ranking in rankings])
+    model = MallowsBradleyTerry().fit([[item_names[item] for item in ranking] for ranking in rankings])
     print(model.probabilities)
