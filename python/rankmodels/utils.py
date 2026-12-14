@@ -67,11 +67,11 @@ def pair_levels(rows: Sequence[Pair]) -> list[str]:
 
 
 def pair_columns(
-    rows: Sequence[Pair], positions: dict[str, int], prefix: str
+    rows: Sequence[Pair], positions: dict[str, int]
 ) -> tuple[list[int], list[int]]:
     baseline = len(positions)
-    left = [positions.get(f"{prefix}{first}", baseline) for first, _ in rows]
-    right = [positions.get(f"{prefix}{second}", baseline) for _, second in rows]
+    left = [positions.get(first, baseline) for first, _ in rows]
+    right = [positions.get(second, baseline) for _, second in rows]
     return left, right
 
 
@@ -80,19 +80,18 @@ def abilities_from_coefficients(
     coefficients: Sequence[float],
     std_errors: Sequence[float],
     names: Sequence[str],
-    prefix: str,
 ) -> tuple[dict[str, float], dict[str, float]]:
     positions = {name: index for index, name in enumerate(coef_names)}
     abilities: dict[str, float] = {}
     errors: dict[str, float] = {}
     for name in names:
-        label = f"{prefix}{name}"
-        if label not in positions:
+        if name not in positions:
             abilities[name] = 0.0
             errors[name] = 0.0
             continue
-        abilities[name] = float(coefficients[positions[label]])
-        value = float(std_errors[positions[label]])
+        index = positions[name]
+        abilities[name] = float(coefficients[index])
+        value = float(std_errors[index])
         errors[name] = value if np.isfinite(value) and value >= 0.0 else float("nan")
     return abilities, errors
 

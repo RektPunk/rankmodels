@@ -19,8 +19,8 @@ def _rankings():
 def test_fit_recovers_ability_order():
     model = PlackettLuce().fit(_rankings())
 
-    a = model.coefficients["item:a"]
-    b = model.coefficients["item:b"]
+    a = model.coefficients["a"]
+    b = model.coefficients["b"]
     assert a > b > 0.0
     assert model.abilities["a"] > model.abilities["b"] > model.abilities["c"]
     assert model.abilities["a"] == a
@@ -120,5 +120,5 @@ def test_non_string_items_are_coerced():
     model = PlackettLuce().fit([[1, 2], [1, 2], [2, 1]])  # type: ignore[arg-type]
 
     assert model.items == ["1", "2"]
-    assert set(model.coefficients) <= {"item:1"}
+    assert set(model.coefficients) <= {"1"}
     assert model.predict([(1, 2)]).shape == (1,)  # type: ignore[arg-type]

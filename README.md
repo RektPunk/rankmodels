@@ -55,7 +55,7 @@ weights = [20, 15, 10]
 
 model = BradleyTerry().fit(comparisons, y, weights)
 
-print(model.coefficients)  # {'player:A': ..., 'player:B': ...}
+print(model.coefficients)  # {'A': ..., 'B': ...}
 print(model.abilities)  # {'A': ..., 'B': ..., 'C': 0.0}
 print(model.ability_se)  # {'A': ..., 'B': ..., 'C': 0.0}
 print(model.log_likelihood)
@@ -69,7 +69,7 @@ print(model.sample(3, seed=7))
 
 Fitted attributes:
 
-- `coefficients`: estimated coefficients keyed by `"player:<name>"`. The baseline player is omitted.
+- `coefficients`: estimated coefficients keyed by player name. The baseline player is omitted.
 - `abilities`: estimated ability for every player. The baseline player is `0.0`.
 - `ability_se`: standard error for every player. The baseline player is `0.0`.
 - `log_likelihood`: fitted log likelihood.
@@ -106,7 +106,7 @@ weights = [20, 15, 10]
 
 model = Thurstone().fit(comparisons, y, weights)
 
-print(model.coefficients)  # {'player:A': ..., 'player:B': ...}
+print(model.coefficients)  # {'A': ..., 'B': ...}
 print(model.abilities)  # {'A': ..., 'B': ..., 'C': 0.0}
 print(model.ability_se)  # {'A': ..., 'B': ..., 'C': 0.0}
 print(model.log_likelihood)
@@ -120,7 +120,7 @@ print(model.sample(3, seed=7))
 
 Fitted attributes:
 
-- `coefficients`: estimated coefficients keyed by `"player:<name>"`. The baseline player is omitted.
+- `coefficients`: estimated coefficients keyed by player name. The baseline player is omitted.
 - `abilities`: estimated ability for every player. The baseline player is `0.0`.
 - `ability_se`: standard error for every player. The baseline player is `0.0`.
 - `log_likelihood`: fitted log likelihood.
@@ -161,7 +161,7 @@ weights = [40, 12, 8, 25, 6, 4, 15, 5, 6]
 
 model = Davidson().fit(comparisons, outcome, weights)
 
-print(model.coefficients)  # {'player:A': ..., 'player:B': ...}
+print(model.coefficients)  # {'A': ..., 'B': ...}
 print(model.abilities)  # {'A': ..., 'B': ..., 'C': 0.0}
 print(model.ability_se)  # {'A': ..., 'B': ..., 'C': 0.0}
 print(model.tie_parameter)  # nu > 0
@@ -178,7 +178,7 @@ print(model.score(comparisons, outcome, weights))
 
 Fitted attributes:
 
-- `coefficients`: estimated coefficients keyed by `"player:<name>"`. The baseline player is omitted.
+- `coefficients`: estimated coefficients keyed by player name. The baseline player is omitted.
 - `abilities`: estimated ability for every player. The baseline player is `0.0`.
 - `ability_se`: standard error for every player. The baseline player is `0.0`.
 - `tie_parameter`: estimated tie parameter `nu > 0`. Smaller values mean fewer ties; `nu` near `0` approaches Bradley-Terry.
@@ -220,7 +220,7 @@ weights = [40, 12, 8, 25, 6, 4, 15, 5, 6]
 
 model = RaoKupper().fit(comparisons, outcome, weights)
 
-print(model.coefficients)  # {'player:A': ..., 'player:B': ...}
+print(model.coefficients)  # {'A': ..., 'B': ...}
 print(model.abilities)  # {'A': ..., 'B': ..., 'C': 0.0}
 print(model.ability_se)  # {'A': ..., 'B': ..., 'C': 0.0}
 print(model.tie_parameter)  # theta >= 1
@@ -237,7 +237,7 @@ print(model.score(comparisons, outcome, weights))
 
 Fitted attributes:
 
-- `coefficients`: estimated coefficients keyed by `"player:<name>"`. The baseline player is omitted.
+- `coefficients`: estimated coefficients keyed by player name. The baseline player is omitted.
 - `abilities`: estimated ability for every player. The baseline player is `0.0`.
 - `ability_se`: standard error for every player. The baseline player is `0.0`.
 - `tie_parameter`: estimated tie parameter `theta >= 1`. `theta=1` means no ties; larger values mean more ties.
@@ -277,7 +277,7 @@ rankings = [
 
 model = PlackettLuce(tol=1e-10, max_iter=100).fit(rankings)
 
-print(model.coefficients)  # {'item:coffee': ..., 'item:juice': ...}
+print(model.coefficients)  # {'coffee': ..., 'juice': ...}
 print(model.abilities)  # {'coffee': ..., 'juice': ..., 'tea': 0.0}
 print(model.ability_se)  # {'coffee': ..., 'juice': ..., 'tea': 0.0}
 print(model.items)  # ['coffee', 'juice', 'tea']
@@ -292,7 +292,7 @@ print(model.sample(3, seed=7))
 
 Fitted attributes:
 
-- `coefficients`: estimated coefficients keyed by `"item:<name>"`. The baseline item is omitted.
+- `coefficients`: estimated coefficients keyed by item name. The baseline item is omitted.
 - `abilities`: estimated ability for every item. The baseline item is `0.0`.
 - `ability_se`: standard error for every item. The baseline item is `0.0`.
 - `items`: all item names used by the model. The baseline item is last.

@@ -1,7 +1,7 @@
 use crate::constants::{
     COEFFICIENT_REQUIRED, DEFAULT_MAX_ITER, DEFAULT_TOL, EPS, FINITE_COEFFICIENTS, MAX_ABILITY,
-    MAX_ITER_ERROR, MISSING_COMPARISONS, PAIR_COLUMN, PAIR_LENGTH, PLAYER_PREFIX, RIDGE,
-    SELF_COMPARISON, TOL_ERROR, WEIGHTS_RANGE, Y_RANGE, Y_WEIGHTS_LENGTH, min_items_error,
+    MAX_ITER_ERROR, MISSING_COMPARISONS, PAIR_COLUMN, PAIR_LENGTH, RIDGE, SELF_COMPARISON,
+    TOL_ERROR, WEIGHTS_RANGE, Y_RANGE, Y_WEIGHTS_LENGTH, min_items_error,
 };
 use crate::linalg::solve;
 use crate::numeric::{normal_cdf, normal_logcdf, normal_logpdf, standard_errors};
@@ -238,12 +238,7 @@ pub fn fit(design: &ThurstoneDesign, options: &FitOptions) -> Result<ThurstoneFi
     )
     .into_iter()
     .sum();
-    let coef_names = design
-        .levels
-        .iter()
-        .take(p)
-        .map(|level| format!("{PLAYER_PREFIX}{level}"))
-        .collect();
+    let coef_names = design.levels.iter().take(p).cloned().collect();
 
     Ok(ThurstoneFit {
         coefficients: fit.coefficients,

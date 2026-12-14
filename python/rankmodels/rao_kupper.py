@@ -5,7 +5,6 @@ import numpy as np
 from numpy.typing import NDArray
 
 from .base import TieComparisonModel
-from .constants import COEF_PREFIX_PLAYER
 from .rankmodels import rao_kupper_fit, rao_kupper_log_prob, rao_kupper_predict
 from .utils import (
     abilities_from_coefficients,
@@ -30,9 +29,9 @@ class RaoKupper(TieComparisonModel):
         outcomes = self.int_outcomes(outcome, len(rows))
         observation_weights = prior_weights(weights, len(rows))
 
-        coef_names = [f"{COEF_PREFIX_PLAYER}{player}" for player in levels[:-1]]
+        coef_names = levels[:-1]
         positions = {name: index for index, name in enumerate(coef_names)}
-        left, right = pair_columns(rows, positions, COEF_PREFIX_PLAYER)
+        left, right = pair_columns(rows, positions)
         result = rao_kupper_fit(
             left=left,
             right=right,
@@ -54,7 +53,6 @@ class RaoKupper(TieComparisonModel):
             result.coefficients,
             result.std_errors,
             result.levels,
-            COEF_PREFIX_PLAYER,
         )
         self.tie_parameter = float(result.tie_parameter)
         self.tie_parameter_se = float(result.tie_parameter_se)
@@ -73,7 +71,7 @@ class RaoKupper(TieComparisonModel):
         unknown = {player for pair in rows for player in pair} - set(self.abilities)
         if unknown:
             raise ValueError(f"unknown player '{min(unknown)}'")
-        return pair_columns(rows, self._positions, COEF_PREFIX_PLAYER)
+        return pair_columns(rows, self._positions)
 
     def predict(self, comparisons: Sequence[Sequence[str]]) -> NDArray[np.float64]:
         """Return fitted probabilities for first, tie, and second."""

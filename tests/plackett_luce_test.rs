@@ -22,12 +22,7 @@ fn fit_log_prob_and_pairwise_probability_are_consistent() {
     let sum: f64 = terms.iter().sum();
     assert!((sum - model.log_likelihood).abs() < 1e-8);
     assert!(model.coefficients[0] > 0.0);
-    assert!(
-        model
-            .coef_names
-            .iter()
-            .all(|name| name.starts_with("item:"))
-    );
+    assert_eq!(model.coef_names, vec!["a", "b"]);
 
     let probabilities = pairwise_probability(&model.coefficients, &[0, 2], &[1, 0]).unwrap();
     assert!(probabilities[0] > 0.5);

@@ -6,7 +6,6 @@ use crate::linalg::solve;
 use crate::numeric::{logistic, standard_errors};
 use crate::ranking::{encode_partial_against, encode_partial_rankings, validate_unique};
 
-const ITEM_PREFIX: &str = "item:";
 const COEFFICIENT_LENGTH: &str = "coefficients must match items minus one baseline";
 
 #[derive(Clone, Debug)]
@@ -180,11 +179,7 @@ pub fn fit(rankings: &[Vec<String>], tol: f64, max_iter: usize) -> Result<Placke
 
     Ok(PlackettLuceFit {
         coefficients: beta.clone(),
-        coef_names: items
-            .iter()
-            .take(p)
-            .map(|item| format!("{ITEM_PREFIX}{item}"))
-            .collect(),
+        coef_names: items.iter().take(p).cloned().collect(),
         std_errors,
         items,
         log_likelihood: log_likelihood(&encoded, &beta),

@@ -7,7 +7,6 @@ pub(crate) const MAX_LOG_TIE: f64 = 30.0;
 pub(crate) const DEFAULT_TOL: f64 = 1e-10;
 pub(crate) const DEFAULT_MAX_ITER: usize = 100;
 pub(crate) const BISECTION_STEPS: usize = 64;
-pub(crate) const PLAYER_PREFIX: &str = "player:";
 pub(crate) const NEUTRAL_PROBABILITY: f64 = 0.5;
 pub(crate) const SMOOTHING_COUNT: f64 = 0.5;
 

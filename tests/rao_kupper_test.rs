@@ -83,7 +83,7 @@ fn fit_recovers_abilities_and_tie_parameter() {
     assert!((model.coefficients[1] - abilities[1]).abs() < 1e-3);
     assert!((model.tie_parameter - tie_parameter).abs() < 1e-3);
     assert!(model.tie_parameter_se > 0.0 && model.tie_parameter_se.is_finite());
-    assert_eq!(model.coef_names, vec!["player:a", "player:b"]);
+    assert_eq!(model.coef_names, vec!["a", "b"]);
     assert_eq!(model.levels, vec!["a", "b", "c"]);
     assert!(model.log_likelihood.is_finite());
 }

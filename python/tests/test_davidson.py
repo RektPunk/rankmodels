@@ -52,7 +52,7 @@ def test_fit_recovers_abilities_and_tie_parameter():
     assert model.log_likelihood == pytest.approx(
         float(model.log_prob(comparisons, outcome, weights).sum())
     )
-    assert list(model.coefficients) == ["player:a", "player:b"]
+    assert list(model.coefficients) == ["a", "b"]
 
 
 def test_predict_log_prob_and_score():
@@ -94,7 +94,7 @@ def test_abilities_and_standard_errors():
     comparisons, outcome, weights = _aggregated()
     model = Davidson().fit(comparisons, outcome, weights)
 
-    assert model.abilities["a"] == model.coefficients["player:a"]
+    assert model.abilities["a"] == model.coefficients["a"]
     assert model.ability_se["a"] > 0.0
     assert model.ability_se["c"] == 0.0
     for value in [*model.abilities.values(), *model.ability_se.values()]:

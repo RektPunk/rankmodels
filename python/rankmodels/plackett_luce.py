@@ -21,8 +21,6 @@ from .utils import (
     sample_args,
 )
 
-COEF_PREFIX_ITEM = "item:"
-
 
 class PlackettLuce(Model):
     coefficients: dict[str, float]
@@ -69,7 +67,6 @@ class PlackettLuce(Model):
             result.coefficients,
             result.std_errors,
             result.items,
-            COEF_PREFIX_ITEM,
         )
         self.log_likelihood = float(result.log_likelihood)
         self.converged = bool(result.converged)
@@ -86,7 +83,7 @@ class PlackettLuce(Model):
         unknown = {item for pair in rows for item in pair} - set(self.abilities)
         if unknown:
             raise ValueError("comparison contains an unknown item")
-        return pair_columns(rows, self._positions, COEF_PREFIX_ITEM)
+        return pair_columns(rows, self._positions)
 
     def predict(self, comparisons: Sequence[Sequence[str]]) -> NDArray[np.float64]:
         """Return the probability that the first item beats the second."""

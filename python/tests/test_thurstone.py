@@ -38,7 +38,7 @@ def test_fit_recovers_abilities():
     assert model.abilities["a"] == pytest.approx(ABILITIES["a"], abs=1e-6)
     assert model.abilities["b"] == pytest.approx(ABILITIES["b"], abs=1e-6)
     assert model.abilities["c"] == 0.0
-    assert list(model.coefficients) == ["player:a", "player:b"]
+    assert list(model.coefficients) == ["a", "b"]
     assert math.isfinite(model.log_likelihood)
     assert model.log_likelihood == pytest.approx(
         float(model.log_prob(comparisons, y, weights).sum())
@@ -48,8 +48,8 @@ def test_fit_recovers_abilities():
 def test_fit_recovers_ability_order():
     model = Thurstone().fit(_comparisons(), _outcomes(60))
 
-    a = model.coefficients["player:a"]
-    b = model.coefficients["player:b"]
+    a = model.coefficients["a"]
+    b = model.coefficients["b"]
     assert a > b > 0.0
     assert list(model.abilities)[-1] == "c"
     assert model.abilities["c"] == 0.0
@@ -79,7 +79,7 @@ def test_abilities_and_standard_errors():
     comparisons, y, weights = _aggregated()
     model = Thurstone().fit(comparisons, y, weights)
 
-    assert model.abilities["a"] == model.coefficients["player:a"]
+    assert model.abilities["a"] == model.coefficients["a"]
     assert model.ability_se["a"] > 0.0
     assert model.ability_se["c"] == 0.0
 

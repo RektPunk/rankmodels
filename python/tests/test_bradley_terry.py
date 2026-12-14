@@ -17,8 +17,8 @@ def _outcomes(count):
 def test_fit_recovers_ability_order():
     model = BradleyTerry().fit(_comparisons(), _outcomes(60))
 
-    a = model.coefficients["player:a"]
-    b = model.coefficients["player:b"]
+    a = model.coefficients["a"]
+    b = model.coefficients["b"]
     assert a > b > 0.0
     assert list(model.abilities)[-1] == "c"
     assert model.abilities["c"] == 0.0
@@ -50,7 +50,7 @@ def test_predict_log_prob_and_score():
 def test_abilities_and_standard_errors():
     model = BradleyTerry().fit(_comparisons(), _outcomes(60))
 
-    assert model.abilities["a"] == model.coefficients["player:a"]
+    assert model.abilities["a"] == model.coefficients["a"]
     assert model.ability_se["a"] > 0.0
     assert model.ability_se["c"] == 0.0
 

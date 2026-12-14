@@ -1,7 +1,7 @@
 use crate::constants::{
     DEFAULT_MAX_ITER, DEFAULT_TOL, EPS, FINITE_COEFFICIENTS, MAX_ABILITY, MAX_ITER_ERROR,
     MAX_LOG_TIE, MISSING_COMPARISONS, OUTCOME_RANGE, OUTCOME_WEIGHTS_LENGTH, PAIR_COLUMN,
-    PAIR_LENGTH, PLAYER_PREFIX, RIDGE, SELF_COMPARISON, TOL_ERROR, WEIGHTS_RANGE, min_items_error,
+    PAIR_LENGTH, RIDGE, SELF_COMPARISON, TOL_ERROR, WEIGHTS_RANGE, min_items_error,
 };
 use crate::linalg::solve;
 use crate::numeric::standard_errors;
@@ -286,12 +286,7 @@ pub fn fit(design: &DavidsonDesign, options: &FitOptions) -> Result<DavidsonFit,
     let log_likelihood = log_prob_terms(design, &coefficients, gamma, p)
         .into_iter()
         .sum();
-    let coef_names = design
-        .levels
-        .iter()
-        .take(p)
-        .map(|level| format!("{PLAYER_PREFIX}{level}"))
-        .collect();
+    let coef_names = design.levels.iter().take(p).cloned().collect();
 
     Ok(DavidsonFit {
         coefficients,

@@ -53,7 +53,7 @@ fn fit_recovers_ability_order() {
     assert!((terms.iter().sum::<f64>() - model.log_likelihood).abs() < 1e-8);
     assert!(model.coefficients[0] > model.coefficients[1]);
     assert!(model.coefficients[1] > 0.0);
-    assert_eq!(model.coef_names, vec!["player:a", "player:b"]);
+    assert_eq!(model.coef_names, vec!["a", "b"]);
     assert_eq!(model.levels[2], "c");
     assert!(model.converged);
     assert!(model.log_likelihood.is_finite());

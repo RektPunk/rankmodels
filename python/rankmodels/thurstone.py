@@ -5,7 +5,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from .base import ComparisonModel
-from .constants import COEF_PREFIX_PLAYER, DEFAULT_N_SAMPLES, DEFAULT_SEED
+from .constants import DEFAULT_N_SAMPLES, DEFAULT_SEED
 from .rankmodels import (
     thurstone_fit,
     thurstone_log_prob,
@@ -36,9 +36,9 @@ class Thurstone(ComparisonModel):
         outcomes = self.float_outcomes(y, len(rows))
         observation_weights = prior_weights(weights, len(rows))
 
-        coef_names = [f"{COEF_PREFIX_PLAYER}{player}" for player in levels[:-1]]
+        coef_names = levels[:-1]
         positions = {name: index for index, name in enumerate(coef_names)}
-        left, right = pair_columns(rows, positions, COEF_PREFIX_PLAYER)
+        left, right = pair_columns(rows, positions)
         result = thurstone_fit(
             left=left,
             right=right,
@@ -60,7 +60,6 @@ class Thurstone(ComparisonModel):
             result.coefficients,
             result.std_errors,
             result.levels,
-            COEF_PREFIX_PLAYER,
         )
         self.log_likelihood = float(result.log_likelihood)
         self.converged = bool(result.converged)
@@ -77,7 +76,7 @@ class Thurstone(ComparisonModel):
         unknown = {player for pair in rows for player in pair} - set(self.abilities)
         if unknown:
             raise ValueError(f"unknown player '{min(unknown)}'")
-        return pair_columns(rows, self._positions, COEF_PREFIX_PLAYER)
+        return pair_columns(rows, self._positions)
 
     def predict(self, comparisons: Sequence[Sequence[str]]) -> NDArray[np.float64]:
         """Return the fitted probability that the first player wins."""
