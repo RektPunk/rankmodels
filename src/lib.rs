@@ -7,6 +7,7 @@ pub mod davidson;
 pub mod generalized_mallows;
 pub(crate) mod linalg;
 pub mod mallows;
+pub mod mallows_bradley_terry;
 pub(crate) mod numeric;
 pub mod plackett_luce;
 pub(crate) mod ranking;
@@ -26,6 +27,10 @@ use generalized_mallows::python::{
     generalized_mallows_sample,
 };
 use mallows::python::{PyMallowsFit, mallows_fit, mallows_log_prob, mallows_sample};
+use mallows_bradley_terry::python::{
+    PyMallowsBradleyTerryFit, mallows_bradley_terry_fit, mallows_bradley_terry_log_prob,
+    mallows_bradley_terry_sample,
+};
 use plackett_luce::python::{
     PyPlackettLuceFit, plackett_luce_fit, plackett_luce_log_prob, plackett_luce_predict,
     plackett_luce_sample,
@@ -41,6 +46,7 @@ fn rankmodels(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyDavidsonFit>()?;
     m.add_class::<PyGeneralizedMallowsFit>()?;
     m.add_class::<PyMallowsFit>()?;
+    m.add_class::<PyMallowsBradleyTerryFit>()?;
     m.add_class::<PyPlackettLuceFit>()?;
     m.add_class::<PyBabingtonSmithFit>()?;
     m.add_class::<PyRaoKupperFit>()?;
@@ -66,6 +72,10 @@ fn rankmodels(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(mallows_fit, m)?)?;
     m.add_function(wrap_pyfunction!(mallows_log_prob, m)?)?;
     m.add_function(wrap_pyfunction!(mallows_sample, m)?)?;
+
+    m.add_function(wrap_pyfunction!(mallows_bradley_terry_fit, m)?)?;
+    m.add_function(wrap_pyfunction!(mallows_bradley_terry_log_prob, m)?)?;
+    m.add_function(wrap_pyfunction!(mallows_bradley_terry_sample, m)?)?;
 
     m.add_function(wrap_pyfunction!(plackett_luce_fit, m)?)?;
     m.add_function(wrap_pyfunction!(plackett_luce_log_prob, m)?)?;

@@ -108,6 +108,18 @@ class BabingtonSmithFit:
     @property
     def log_likelihood(self) -> float: ...
 
+class MallowsBradleyTerryFit:
+    @property
+    def items(self) -> list[str]: ...
+    @property
+    def abilities(self) -> list[float]: ...
+    @property
+    def probabilities(self) -> list[list[float]]: ...
+    @property
+    def n_rankings(self) -> int: ...
+    @property
+    def log_likelihood(self) -> float: ...
+
 def bradley_terry_fit(
     left: Sequence[int],
     right: Sequence[int],
@@ -246,6 +258,20 @@ def babington_smith_log_prob(
     probabilities: Sequence[Sequence[float]],
 ) -> list[float]: ...
 def babington_smith_sample(
+    items: Sequence[str],
+    probabilities: Sequence[Sequence[float]],
+    n_samples: int = 1,
+    seed: int = 42,
+) -> list[list[str]]: ...
+def mallows_bradley_terry_fit(
+    rankings: Sequence[Sequence[str]],
+) -> MallowsBradleyTerryFit: ...
+def mallows_bradley_terry_log_prob(
+    rankings: Sequence[Sequence[str]],
+    items: Sequence[str],
+    probabilities: Sequence[Sequence[float]],
+) -> list[float]: ...
+def mallows_bradley_terry_sample(
     items: Sequence[str],
     probabilities: Sequence[Sequence[float]],
     n_samples: int = 1,

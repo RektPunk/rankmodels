@@ -1,0 +1,75 @@
+use crate::babington_smith::model::log_prob as babington_smith_log_prob;
+use crate::constants::{EPS, NEUTRAL_PROBABILITY, SMOOTHING_COUNT};
+use crate::ranking::{encode_rankings, pairwise_wins};
+
+#[derive(Clone, Debug)]
+pub struct MallowsBradleyTerryFit {
+    pub items: Vec<String>,
+    pub abilities: Vec<f64>,
+    pub probabilities: Vec<Vec<f64>>,
+    pub n_rankings: usize,
+    pub log_likelihood: f64,
+}
+
+pub fn fit(rankings: &[Vec<String>]) -> Result<MallowsBradleyTerryFit, String> {
+    let (items, encoded) = encode_rankings(rankings, "Mallows-Bradley-Terry")?;
+    let m = items.len();
+    let wins = pairwise_wins(&encoded);
+
+    let mut abilities: Vec<f64> = (0..m)
+        .map(|first| {
+            (0..m)
+                .filter(|&second| second != first)
+                .map(|second| wins[first][second] as f64)
+                .sum::<f64>()
+                + SMOOTHING_COUNT
+        })
+        .collect();
+    let total: f64 = abilities.iter().sum();
+    for ability in &mut abilities {
+        *ability /= total;
+    }
+
+    let mut probabilities = vec![vec![NEUTRAL_PROBABILITY; m]; m];
+    for first in 0..m {
+        for second in 0..m {
+            if first != second {
+                probabilities[first][second] =
+                    abilities[first] / (abilities[first] + abilities[second]);
+            }
+        }
+    }
+
+    let log_likelihood = encoded
+        .iter()
+        .map(|ranking| {
+            ranking
+                .iter()
+                .enumerate()
+                .map(|(position, &first)| {
+                    ranking
+                        .iter()
+                        .skip(position + 1)
+                        .map(|&second| probabilities[first][second].max(EPS).ln())
+                        .sum::<f64>()
+                })
+                .sum::<f64>()
+        })
+        .sum();
+
+    Ok(MallowsBradleyTerryFit {
+        items,
+        abilities,
+        probabilities,
+        n_rankings: encoded.len(),
+        log_likelihood,
+    })
+}
+
+pub fn log_prob(
+    rankings: &[Vec<String>],
+    items: &[String],
+    probabilities: &[Vec<f64>],
+) -> Result<Vec<f64>, String> {
+    babington_smith_log_prob(rankings, items, probabilities)
+}
