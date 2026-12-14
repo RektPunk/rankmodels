@@ -1,6 +1,6 @@
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 
-use crate::constants::{FINITE_ABILITIES, MATCH_ABILITY_LEVELS, min_items_error};
+use crate::constants::{FINITE_ABILITIES, MATCH_ABILITY_LEVELS, MIN_ITEMS, MIN_ITEMS_ERROR};
 use crate::ranking::validate_unique;
 
 /// Standard normal draw by the Box-Muller transform.
@@ -37,8 +37,8 @@ pub fn sample(
     n_samples: usize,
     seed: u64,
 ) -> Result<Vec<Vec<String>>, String> {
-    if levels.len() < 2 {
-        return Err(min_items_error("Thurstone"));
+    if levels.len() < MIN_ITEMS {
+        return Err(MIN_ITEMS_ERROR.to_string());
     }
     if abilities.len() != levels.len() {
         return Err(MATCH_ABILITY_LEVELS.to_string());

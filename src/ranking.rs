@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::constants::{MIN_ITEMS, min_items_error};
+use crate::constants::{MIN_ITEMS, MIN_ITEMS_ERROR};
 
 const MISSING_RANKINGS: &str = "rankings must contain at least one ranking";
 const SAME_ITEMS: &str = "each ranking must contain the same items";
@@ -9,15 +9,13 @@ const EMPTY_RANKING: &str = "each ranking must contain at least one item";
 const UNKNOWN_ITEM: &str = "ranking contains an unknown item";
 const UNIQUE_ITEMS: &str = "items must be unique";
 
-/// Canonicalize the first ranking into a sorted item list and encode every
-/// ranking against it. `model` is only used in the minimum-size error message.
+/// Canonicalize the first ranking into a sorted item list and encode every ranking against it.
 pub(crate) fn encode_rankings(
     rankings: &[Vec<String>],
-    model: &str,
 ) -> Result<(Vec<String>, Vec<Vec<usize>>), String> {
     let first = rankings.first().ok_or(MISSING_RANKINGS)?;
     if first.len() < MIN_ITEMS {
-        return Err(min_items_error(model));
+        return Err(MIN_ITEMS_ERROR.to_string());
     }
 
     let mut items = first.clone();
@@ -76,7 +74,6 @@ pub(crate) fn encode_one(
 /// Canonicalize the union of all ranked items and encode possibly partial rankings.
 pub(crate) fn encode_partial_rankings(
     rankings: &[Vec<String>],
-    model: &str,
 ) -> Result<(Vec<String>, Vec<Vec<usize>>), String> {
     if rankings.is_empty() {
         return Err(MISSING_RANKINGS.to_string());
@@ -86,7 +83,7 @@ pub(crate) fn encode_partial_rankings(
     items.sort();
     items.dedup();
     if items.len() < MIN_ITEMS {
-        return Err(min_items_error(model));
+        return Err(MIN_ITEMS_ERROR.to_string());
     }
 
     let encoded = encode_partial_against(rankings, &items)?;
@@ -160,7 +157,7 @@ mod tests {
 
     #[test]
     fn encode_rankings_sorts_items_and_preserves_order() {
-        let (items, encoded) = encode_rankings(&rows(&[&["b", "a"], &["a", "b"]]), "test").unwrap();
+        let (items, encoded) = encode_rankings(&rows(&[&["b", "a"], &["a", "b"]])).unwrap();
         assert_eq!(items, ["a", "b"]);
         assert_eq!(encoded, [vec![1, 0], vec![0, 1]]);
     }
@@ -195,7 +192,7 @@ mod tests {
     #[test]
     fn encode_partial_rankings_unions_items_and_keeps_subsets() {
         let (items, encoded) =
-            encode_partial_rankings(&rows(&[&["b", "a"], &["c"], &["a", "d"]]), "test").unwrap();
+            encode_partial_rankings(&rows(&[&["b", "a"], &["c"], &["a", "d"]])).unwrap();
         assert_eq!(items, ["a", "b", "c", "d"]);
         assert_eq!(encoded, [vec![1, 0], vec![2], vec![0, 3]]);
     }
@@ -203,16 +200,16 @@ mod tests {
     #[test]
     fn encode_partial_rankings_rejects_empty_and_duplicate_rows() {
         assert_eq!(
-            encode_partial_rankings(&rows(&[&["a", "b"], &[]]), "test"),
+            encode_partial_rankings(&rows(&[&["a", "b"], &[]])),
             Err("each ranking must contain at least one item".to_string())
         );
         assert_eq!(
-            encode_partial_rankings(&rows(&[&["a", "a", "b"]]), "test"),
+            encode_partial_rankings(&rows(&[&["a", "a", "b"]])),
             Err("rankings must not contain duplicate items".to_string())
         );
         assert_eq!(
-            encode_partial_rankings(&rows(&[&["a"], &["a"]]), "test"),
-            Err("test supports at least 2 items".to_string())
+            encode_partial_rankings(&rows(&[&["a"], &["a"]])),
+            Err("at least two items are required".to_string())
         );
     }
 }

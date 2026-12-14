@@ -1,6 +1,6 @@
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 
-use crate::constants::{MIN_ITEMS, PHI_RANGE, min_items_error};
+use crate::constants::{MIN_ITEMS, MIN_ITEMS_ERROR, PHI_RANGE};
 use crate::ranking::validate_unique;
 
 struct Fenwick {
@@ -93,7 +93,7 @@ pub fn sample(
     seed: u64,
 ) -> Result<Vec<Vec<String>>, String> {
     if center.len() < MIN_ITEMS {
-        return Err(min_items_error("Mallows"));
+        return Err(MIN_ITEMS_ERROR.to_string());
     }
     if !phi.is_finite() || !(0.0..=1.0).contains(&phi) {
         return Err(PHI_RANGE.to_string());

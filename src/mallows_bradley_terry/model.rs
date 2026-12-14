@@ -12,7 +12,7 @@ pub struct MallowsBradleyTerryFit {
 }
 
 pub fn fit(rankings: &[Vec<String>]) -> Result<MallowsBradleyTerryFit, String> {
-    let (items, encoded) = encode_rankings(rankings, "Mallows-Bradley-Terry")?;
+    let (items, encoded) = encode_rankings(rankings)?;
     let m = items.len();
     let wins = pairwise_wins(&encoded);
 

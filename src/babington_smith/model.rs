@@ -1,5 +1,5 @@
 use crate::constants::{
-    EPS, MATCH_MATRIX_ITEMS, MIN_ITEMS, NEUTRAL_PROBABILITY, SMOOTHING_COUNT, min_items_error,
+    EPS, MATCH_MATRIX_ITEMS, MIN_ITEMS, MIN_ITEMS_ERROR, NEUTRAL_PROBABILITY, SMOOTHING_COUNT,
 };
 use crate::ranking::{encode_against, encode_rankings, pairwise_wins};
 
@@ -20,7 +20,7 @@ pub struct BabingtonSmithFit {
 pub(crate) fn validate_probabilities(probabilities: &[Vec<f64>]) -> Result<(), String> {
     let m = probabilities.len();
     if m < MIN_ITEMS {
-        return Err(min_items_error("Babington-Smith"));
+        return Err(MIN_ITEMS_ERROR.to_string());
     }
     if probabilities.iter().any(|row| row.len() != m) {
         return Err(MATRIX_SQUARE.to_string());
@@ -41,7 +41,7 @@ pub(crate) fn validate_probabilities(probabilities: &[Vec<f64>]) -> Result<(), S
 }
 
 pub fn fit(rankings: &[Vec<String>]) -> Result<BabingtonSmithFit, String> {
-    let (items, encoded) = encode_rankings(rankings, "Babington-Smith")?;
+    let (items, encoded) = encode_rankings(rankings)?;
     let m = items.len();
     let wins = pairwise_wins(&encoded);
     let total = encoded.len() as f64;

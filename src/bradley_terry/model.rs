@@ -1,7 +1,7 @@
 use crate::constants::{
     COEFFICIENT_REQUIRED, DEFAULT_MAX_ITER, DEFAULT_TOL, EPS, FINITE_COEFFICIENTS, MAX_ITER_ERROR,
-    MISSING_COMPARISONS, PAIR_COLUMN, PAIR_LENGTH, RIDGE, SELF_COMPARISON, TOL_ERROR,
-    WEIGHTS_RANGE, Y_RANGE, Y_WEIGHTS_LENGTH, min_items_error,
+    MIN_ITEMS_ERROR, MISSING_COMPARISONS, PAIR_COLUMN, PAIR_LENGTH, RIDGE, SELF_COMPARISON,
+    TOL_ERROR, WEIGHTS_RANGE, Y_RANGE, Y_WEIGHTS_LENGTH,
 };
 use crate::linalg::solve;
 use crate::numeric::{logistic, standard_errors};
@@ -233,7 +233,7 @@ fn validate(design: &BtDesign) -> Result<(), String> {
         return Err(MISSING_COMPARISONS.to_string());
     }
     if design.levels.len() < 2 {
-        return Err(min_items_error("Bradley-Terry"));
+        return Err(MIN_ITEMS_ERROR.to_string());
     }
     validate_unique(&design.levels)?;
     let p = design.levels.len() - 1;

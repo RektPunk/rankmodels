@@ -1,7 +1,7 @@
 use crate::constants::{
     DEFAULT_MAX_ITER, DEFAULT_TOL, EPS, FINITE_COEFFICIENTS, MAX_ABILITY, MAX_ITER_ERROR,
-    MAX_LOG_TIE, MISSING_COMPARISONS, OUTCOME_RANGE, OUTCOME_WEIGHTS_LENGTH, PAIR_COLUMN,
-    PAIR_LENGTH, RIDGE, SELF_COMPARISON, TOL_ERROR, WEIGHTS_RANGE, min_items_error,
+    MAX_LOG_TIE, MIN_ITEMS_ERROR, MISSING_COMPARISONS, OUTCOME_RANGE, OUTCOME_WEIGHTS_LENGTH,
+    PAIR_COLUMN, PAIR_LENGTH, RIDGE, SELF_COMPARISON, TOL_ERROR, WEIGHTS_RANGE,
 };
 use crate::linalg::solve;
 use crate::numeric::{logistic, standard_errors};
@@ -234,7 +234,7 @@ fn validate(design: &RaoKupperDesign) -> Result<(), String> {
         return Err(MISSING_COMPARISONS.to_string());
     }
     if design.levels.len() < 2 {
-        return Err(min_items_error("Rao-Kupper"));
+        return Err(MIN_ITEMS_ERROR.to_string());
     }
     validate_unique(&design.levels)?;
     let p = design.levels.len() - 1;

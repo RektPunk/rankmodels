@@ -13,6 +13,8 @@ pub(crate) const SMOOTHING_COUNT: f64 = 0.5;
 pub(crate) const PAIR_COLUMN: &str = "pair column must be a level or the baseline";
 pub(crate) const PAIR_LENGTH: &str = "pair columns must have the same length";
 pub(crate) const TOL_ERROR: &str = "tol must be a positive finite number";
+
+pub(crate) const MIN_ITEMS_ERROR: &str = "at least two items are required";
 pub(crate) const MAX_ITER_ERROR: &str = "max_iter must be at least one";
 pub(crate) const MATCH_MATRIX_ITEMS: &str = "probability matrix must match items";
 pub(crate) const MATCH_ABILITY_LEVELS: &str = "abilities must match levels";
@@ -28,7 +30,3 @@ pub(crate) const OUTCOME_WEIGHTS_LENGTH: &str =
     "outcome and weights must match the number of pairs";
 pub(crate) const WEIGHTS_RANGE: &str = "weights must be finite and non-negative";
 pub(crate) const Y_WEIGHTS_LENGTH: &str = "y and weights must match the number of pairs";
-
-pub(crate) fn min_items_error(model: &str) -> String {
-    format!("{model} supports at least {MIN_ITEMS} items")
-}

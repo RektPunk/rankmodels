@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::constants::{BISECTION_STEPS, MIN_ITEMS, PHI_RANGE, min_items_error};
+use crate::constants::{BISECTION_STEPS, MIN_ITEMS, MIN_ITEMS_ERROR, PHI_RANGE};
 use crate::mallows::model::fit as fit_mallows;
 use crate::ranking::{encode_against, encode_rankings, index_items, pairwise_wins};
 
@@ -17,7 +17,7 @@ pub struct GeneralizedMallowsFit {
 }
 
 pub fn fit(rankings: &[Vec<String>]) -> Result<GeneralizedMallowsFit, String> {
-    let (items, encoded) = encode_rankings(rankings, "Generalized Mallows")?;
+    let (items, encoded) = encode_rankings(rankings)?;
     let wins = pairwise_wins(&encoded);
     let initial = fit_mallows(rankings)?;
     let index = index_items(&items)?;
@@ -52,7 +52,7 @@ pub fn log_prob(
 
 pub(crate) fn validate(center: &[String], phi: &[f64]) -> Result<(), String> {
     if center.len() < MIN_ITEMS {
-        return Err(min_items_error("Generalized Mallows"));
+        return Err(MIN_ITEMS_ERROR.to_string());
     }
     if phi.len() != center.len() - 1 {
         return Err("phi must have one value for each non-final insertion stage".into());

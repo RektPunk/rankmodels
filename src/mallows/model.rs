@@ -1,6 +1,6 @@
 use std::cmp::Reverse;
 
-use crate::constants::{BISECTION_STEPS, MAX_EXACT_ITEMS, MIN_ITEMS, PHI_RANGE, min_items_error};
+use crate::constants::{BISECTION_STEPS, MAX_EXACT_ITEMS, MIN_ITEMS, MIN_ITEMS_ERROR, PHI_RANGE};
 use crate::ranking::{encode_one, encode_rankings, index_items, pairwise_wins};
 
 const UNIFORM_PAIR_FACTOR: f64 = 4.0;
@@ -18,7 +18,7 @@ pub struct MallowsFit {
 }
 
 pub fn fit(rankings: &[Vec<String>]) -> Result<MallowsFit, String> {
-    let (items, encoded) = encode_rankings(rankings, "Mallows")?;
+    let (items, encoded) = encode_rankings(rankings)?;
     let n_items = items.len();
     let wins = pairwise_wins(&encoded);
 
@@ -48,7 +48,7 @@ pub fn log_prob(rankings: &[Vec<String>], center: &[String], phi: f64) -> Result
         return Err(PHI_RANGE.to_string());
     }
     if center.len() < MIN_ITEMS {
-        return Err(min_items_error("Mallows"));
+        return Err(MIN_ITEMS_ERROR.to_string());
     }
     let center_positions = index_items(center)?;
     let log_z = log_partition(phi, center.len());

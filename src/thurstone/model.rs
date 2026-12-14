@@ -1,7 +1,7 @@
 use crate::constants::{
     COEFFICIENT_REQUIRED, DEFAULT_MAX_ITER, DEFAULT_TOL, EPS, FINITE_COEFFICIENTS, MAX_ABILITY,
-    MAX_ITER_ERROR, MISSING_COMPARISONS, PAIR_COLUMN, PAIR_LENGTH, RIDGE, SELF_COMPARISON,
-    TOL_ERROR, WEIGHTS_RANGE, Y_RANGE, Y_WEIGHTS_LENGTH, min_items_error,
+    MAX_ITER_ERROR, MIN_ITEMS, MIN_ITEMS_ERROR, MISSING_COMPARISONS, PAIR_COLUMN, PAIR_LENGTH,
+    RIDGE, SELF_COMPARISON, TOL_ERROR, WEIGHTS_RANGE, Y_RANGE, Y_WEIGHTS_LENGTH,
 };
 use crate::linalg::solve;
 use crate::numeric::{normal_cdf, normal_logcdf, normal_logpdf, standard_errors};
@@ -215,8 +215,8 @@ fn validate(design: &ThurstoneDesign) -> Result<(), String> {
     if n == 0 {
         return Err(MISSING_COMPARISONS.to_string());
     }
-    if design.levels.len() < 2 {
-        return Err(min_items_error("Thurstone"));
+    if design.levels.len() < MIN_ITEMS {
+        return Err(MIN_ITEMS_ERROR.to_string());
     }
     validate_unique(&design.levels)?;
     if design.left.len() != n || design.right.len() != n || design.weights.len() != n {

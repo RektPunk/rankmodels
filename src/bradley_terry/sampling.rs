@@ -1,6 +1,6 @@
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 
-use crate::constants::{FINITE_ABILITIES, MATCH_ABILITY_LEVELS, min_items_error};
+use crate::constants::{FINITE_ABILITIES, MATCH_ABILITY_LEVELS, MIN_ITEMS_ERROR};
 use crate::ranking::validate_unique;
 
 const MIN_SAMPLING_WEIGHT: f64 = 1e-300;
@@ -29,7 +29,7 @@ pub fn sample(
     seed: u64,
 ) -> Result<Vec<Vec<String>>, String> {
     if levels.len() < 2 {
-        return Err(min_items_error("Bradley-Terry"));
+        return Err(MIN_ITEMS_ERROR.to_string());
     }
     if abilities.len() != levels.len() {
         return Err(MATCH_ABILITY_LEVELS.to_string());

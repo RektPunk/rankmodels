@@ -1,6 +1,6 @@
 use crate::constants::{
-    EPS, FINITE_COEFFICIENTS, MAX_ABILITY, MAX_ITER_ERROR, MIN_ITEMS, PAIR_COLUMN, PAIR_LENGTH,
-    RIDGE, TOL_ERROR, min_items_error,
+    EPS, FINITE_COEFFICIENTS, MAX_ABILITY, MAX_ITER_ERROR, MIN_ITEMS, MIN_ITEMS_ERROR, PAIR_COLUMN,
+    PAIR_LENGTH, RIDGE, TOL_ERROR,
 };
 use crate::linalg::solve;
 use crate::numeric::{logistic, standard_errors};
@@ -146,7 +146,7 @@ pub fn fit(rankings: &[Vec<String>], tol: f64, max_iter: usize) -> Result<Placke
     if max_iter == 0 {
         return Err(MAX_ITER_ERROR.to_string());
     }
-    let (items, encoded) = encode_partial_rankings(rankings, "Plackett-Luce")?;
+    let (items, encoded) = encode_partial_rankings(rankings)?;
     let p = items.len() - 1;
     let mut beta = vec![0.0; p];
     let mut converged = false;
@@ -196,7 +196,7 @@ fn validate_coefficients(coefficients: &[f64]) -> Result<(), String> {
 
 fn validate_fitted(coefficients: &[f64], items: &[String]) -> Result<(), String> {
     if items.len() < MIN_ITEMS {
-        return Err(min_items_error("Plackett-Luce"));
+        return Err(MIN_ITEMS_ERROR.to_string());
     }
     if coefficients.len() + 1 != items.len() {
         return Err(COEFFICIENT_LENGTH.to_string());
