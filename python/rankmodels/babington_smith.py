@@ -5,18 +5,13 @@ import numpy as np
 from numpy.typing import NDArray
 
 from .base import Model
-from .constants import (
-    DEFAULT_N_SAMPLES,
-    DEFAULT_SEED,
-)
+from .constants import DEFAULT_N_SAMPLES, DEFAULT_SEED, NEUTRAL_PROBABILITY
 from .rankmodels import (
     babington_smith_fit,
     babington_smith_log_prob,
     babington_smith_sample,
 )
 from .utils import mean_log_prob, pair_rows, ranking_rows, sample_args
-
-NEUTRAL_PROBABILITY = 0.5
 
 
 class BabingtonSmith(Model):
