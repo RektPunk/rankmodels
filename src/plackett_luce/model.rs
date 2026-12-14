@@ -13,7 +13,6 @@ const COEFFICIENT_LENGTH: &str = "coefficients must match items minus one baseli
 pub struct PlackettLuceFit {
     pub coefficients: Vec<f64>,
     pub coef_names: Vec<String>,
-    pub abilities: Vec<f64>,
     pub std_errors: Vec<f64>,
     pub items: Vec<String>,
     pub log_likelihood: f64,
@@ -186,7 +185,6 @@ pub fn fit(rankings: &[Vec<String>], tol: f64, max_iter: usize) -> Result<Placke
             .take(p)
             .map(|item| format!("{ITEM_PREFIX}{item}"))
             .collect(),
-        abilities: beta.clone(),
         std_errors,
         items,
         log_likelihood: log_likelihood(&encoded, &beta),
