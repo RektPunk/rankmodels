@@ -10,16 +10,17 @@ pip install rankmodels
 
 ## Model overview
 
-| Model              | Input data                     | Statistical model           | Samples full rankings |
-| ------------------ | ------------------------------ | --------------------------- | :-------------------: |
-| BradleyTerry       | Pairwise comparisons           | Logistic                    |           ✓           |
-| Thurstone          | Pairwise comparisons           | Probit                      |           ✓           |
-| Davidson           | Pairwise comparisons with ties | Logistic with tie parameter |           —           |
-| RaoKupper          | Pairwise comparisons with ties | Threshold-based             |           —           |
-| PlackettLuce       | Complete or partial rankings   | Sequential choice           |           ✓           |
-| Mallows            | Complete rankings              | Kendall distance            |           ✓           |
-| GeneralizedMallows | Complete rankings              | Stage-wise Kendall distance |           ✓           |
-| BabingtonSmith     | Complete rankings              | Pairwise product            |           ✓           |
+| Model               | Input data                     | Statistical model              | Samples full rankings |
+| ------------------- | ------------------------------ | ------------------------------ | :-------------------: |
+| BradleyTerry        | Pairwise comparisons           | Logistic                       |           ✓           |
+| Thurstone           | Pairwise comparisons           | Probit                         |           ✓           |
+| Davidson            | Pairwise comparisons with ties | Logistic with tie parameter    |           —           |
+| RaoKupper           | Pairwise comparisons with ties | Threshold-based                |           —           |
+| PlackettLuce        | Complete or partial rankings   | Sequential choice              |           ✓           |
+| Mallows             | Complete rankings              | Kendall distance               |           ✓           |
+| GeneralizedMallows  | Complete rankings              | Stage-wise Kendall distance    |           ✓           |
+| BabingtonSmith      | Complete rankings              | Pairwise product               |           ✓           |
+| MallowsBradleyTerry | Complete rankings              | Bradley-Terry pairwise product |           ✓           |
 
 A dash means the feature does not apply or is not supported. Models marked ✓ can sample complete rankings from their fitted distributions.
 
@@ -31,6 +32,7 @@ A dash means the feature does not apply or is not supported. Models marked ✓ c
 - **Complete rankings with a common dispersion parameter:** Use `Mallows`.
 - **Complete rankings with stage-specific dispersion:** Use `GeneralizedMallows`.
 - **Complete rankings modeled through pairwise products:** Use `BabingtonSmith`.
+- **Complete rankings with Bradley-Terry pairwise structure:** Use `MallowsBradleyTerry`.
 
 ## Models
 
@@ -445,3 +447,54 @@ Methods:
 ### Babington-Smith semantics
 
 `probabilities[(a, b)]` is the direct pairwise win probability, while `sample` draws from the normalized product of those probabilities. Sampled pairwise frequencies therefore need not equal `probabilities`. `log_prob` and `score` are **unnormalized**.
+
+### MallowsBradleyTerry
+
+`MallowsBradleyTerry` models complete rankings as a normalized product of Bradley-Terry pairwise probabilities. It estimates one positive ability per item from the pairwise wins implied by the rankings and sets `p(a, b) = ability[a] / (ability[a] + ability[b])`.
+
+```python
+from rankmodels import MallowsBradleyTerry
+
+rankings = [
+    ["tea", "coffee", "juice"],
+    ["tea", "juice", "coffee"],
+    ["coffee", "tea", "juice"],
+    ["coffee", "juice", "tea"],
+    ["juice", "tea", "coffee"],
+]
+
+model = MallowsBradleyTerry().fit(rankings)
+
+print(model.items)  # item order used by abilities and probabilities
+print(model.abilities)  # positive abilities that sum to one
+print(model.probabilities)  # {('coffee', 'juice'): ..., ('juice', 'coffee'): ..., ...}
+print(model.n_items)
+print(model.n_rankings)
+print(model.log_likelihood)
+
+print(model.predict([("tea", "coffee"), ("coffee", "juice")]))
+print(model.log_prob(rankings))
+print(model.score(rankings))
+print(model.sample(3, seed=7))
+```
+
+Fitted attributes:
+
+- `items`: item names in the order used by `abilities` and `probabilities`.
+- `abilities`: positive relative abilities, normalized to sum to one.
+- `probabilities`: estimated pairwise probabilities keyed by ordered pairs. Both `("coffee", "juice")` and `("juice", "coffee")` are present, with `p(b, a) = 1 - p(a, b)`. Self-pairs are omitted.
+- `n_items`: number of items.
+- `n_rankings`: number of input rankings.
+- `log_likelihood`: sum of the unnormalized pairwise log weights.
+
+Methods:
+
+- `fit(rankings)`: estimate item abilities from complete rankings. Each item's ability is its share of pairwise wins, smoothed with half a pseudo-win so that no pair becomes degenerate.
+- `predict(comparisons)`: return the fitted probability that the first item beats the second.
+- `log_prob(rankings)`: return each ranking's **unnormalized** pairwise log weight.
+- `score(rankings)`: return the mean unnormalized pairwise log weight.
+- `sample(n_samples=1, *, seed=42)`: draw complete rankings from the normalized product distribution.
+
+### Mallows-Bradley-Terry semantics
+
+`probabilities[(a, b)]` is the Bradley-Terry pairwise probability derived from the fitted abilities, while `sample` draws from the normalized product of those probabilities, which is the Mallows-Bradley-Terry ranking distribution. Sampled pairwise frequencies therefore need not equal `probabilities`. `log_prob` and `score` are **unnormalized**.
