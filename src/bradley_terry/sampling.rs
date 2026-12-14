@@ -1,9 +1,9 @@
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 
-use crate::constants::{
-    FINITE_ABILITIES, MATCH_ABILITY_LEVELS, MIN_SAMPLING_WEIGHT, min_items_error,
-};
+use crate::constants::{FINITE_ABILITIES, MATCH_ABILITY_LEVELS, min_items_error};
 use crate::ranking::validate_unique;
+
+const MIN_SAMPLING_WEIGHT: f64 = 1e-300;
 
 fn sample_one(abilities: &[f64], levels: &[String], rng: &mut StdRng) -> Vec<String> {
     let max_ability = abilities.iter().copied().fold(f64::NEG_INFINITY, f64::max);

@@ -1,12 +1,14 @@
 use crate::constants::{
-    COEFFICIENT_REQUIRED, DEFAULT_MAX_ITER, DEFAULT_TOL, DERIVATIVE_FLOOR, DESIGN_RESPONSE_LENGTH,
-    EPS, FINITE_COEFFICIENTS, MAX_ITER_ERROR, MISSING_COMPARISONS, PAIR_COLUMN, PAIR_LENGTH,
-    PLAYER_PREFIX, RIDGE, SELF_COMPARISON, TOL_ERROR, WEIGHTS_RANGE, Y_RANGE, Y_WEIGHTS_LENGTH,
-    min_items_error,
+    COEFFICIENT_REQUIRED, DEFAULT_MAX_ITER, DEFAULT_TOL, EPS, FINITE_COEFFICIENTS, MAX_ITER_ERROR,
+    MISSING_COMPARISONS, PAIR_COLUMN, PAIR_LENGTH, PLAYER_PREFIX, RIDGE, SELF_COMPARISON,
+    TOL_ERROR, WEIGHTS_RANGE, Y_RANGE, Y_WEIGHTS_LENGTH, min_items_error,
 };
 use crate::linalg::solve;
 use crate::numeric::{logistic, standard_errors};
 use crate::ranking::validate_unique;
+
+const DERIVATIVE_FLOOR: f64 = 1e-10;
+const DESIGN_RESPONSE_LENGTH: &str = "design and response must have the same number of rows";
 
 #[derive(Clone, Debug)]
 pub struct BtDesign {

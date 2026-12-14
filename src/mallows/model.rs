@@ -1,10 +1,13 @@
 use std::cmp::Reverse;
 
-use crate::constants::{
-    BISECTION_STEPS, DATA_START_ITEM_LIMIT, DATA_STARTS, MAX_EXACT_ITEMS, MAX_SWEEPS, MIN_ITEMS,
-    MIN_SWEEPS, PHI_RANGE, UNIFORM_PAIR_FACTOR, min_items_error,
-};
+use crate::constants::{BISECTION_STEPS, MAX_EXACT_ITEMS, MIN_ITEMS, PHI_RANGE, min_items_error};
 use crate::ranking::{encode_one, encode_rankings, index_items, pairwise_wins};
+
+const UNIFORM_PAIR_FACTOR: f64 = 4.0;
+const MAX_SWEEPS: usize = 128;
+const MIN_SWEEPS: usize = 8;
+const DATA_STARTS: usize = 16;
+const DATA_START_ITEM_LIMIT: usize = 64;
 
 #[derive(Debug, PartialEq)]
 pub struct MallowsFit {

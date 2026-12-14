@@ -64,6 +64,30 @@ def test_log_prob_matches_pairwise_product_and_score():
     assert model.score(rankings) == pytest.approx(float(terms.mean()))
 
 
+def test_predict_returns_pairwise_probabilities():
+    model = BabingtonSmith().fit(_rankings())
+    comparisons = [("a", "b"), ("b", "a"), ("a", "c")]
+
+    probability = model.predict(comparisons)
+
+    assert probability.shape == (3,)
+    np.testing.assert_allclose(
+        probability, [model.probabilities[pair] for pair in comparisons]
+    )
+    assert model.predict([("b", "a")])[0] == pytest.approx(
+        1.0 - model.predict([("a", "b")])[0]
+    )
+
+    with pytest.raises(ValueError, match="unknown item"):
+        model.predict([("a", "z")])
+    with pytest.raises(ValueError, match="cannot be compared with itself"):
+        model.predict([("a", "a")])
+    with pytest.raises(ValueError, match="at least one ranking or comparison"):
+        model.predict([])
+    with pytest.raises(RuntimeError, match="fit must be called"):
+        BabingtonSmith().predict(comparisons)
+
+
 def test_validation_errors():
     with pytest.raises(ValueError, match="at least one ranking"):
         BabingtonSmith().fit([])

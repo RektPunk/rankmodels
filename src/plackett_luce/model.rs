@@ -1,10 +1,13 @@
 use crate::constants::{
-    COEFFICIENT_LENGTH, EPS, FINITE_COEFFICIENTS, ITEM_PREFIX, MAX_ABILITY, MAX_ITER_ERROR,
-    MIN_ITEMS, PAIR_COLUMN, PAIR_LENGTH, RIDGE, TOL_ERROR, min_items_error,
+    EPS, FINITE_COEFFICIENTS, MAX_ABILITY, MAX_ITER_ERROR, MIN_ITEMS, PAIR_COLUMN, PAIR_LENGTH,
+    RIDGE, TOL_ERROR, min_items_error,
 };
 use crate::linalg::solve;
 use crate::numeric::{logistic, standard_errors};
 use crate::ranking::{encode_partial_against, encode_partial_rankings, validate_unique};
+
+const ITEM_PREFIX: &str = "item:";
+const COEFFICIENT_LENGTH: &str = "coefficients must match items minus one baseline";
 
 #[derive(Clone, Debug)]
 pub struct PlackettLuceFit {
