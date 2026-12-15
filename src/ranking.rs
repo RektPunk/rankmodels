@@ -135,6 +135,7 @@ pub(crate) fn validate_unique(items: &[String]) -> Result<(), String> {
 pub(crate) fn pairwise_wins(encoded: &[Vec<usize>], n_items: usize) -> Vec<Vec<u64>> {
     let mut wins = vec![vec![0_u64; n_items]; n_items];
     let mut seen = vec![false; n_items];
+    let mut tail = Vec::new();
     for ranking in encoded {
         seen.fill(false);
         for (position, &first) in ranking.iter().enumerate() {
@@ -145,11 +146,12 @@ pub(crate) fn pairwise_wins(encoded: &[Vec<usize>], n_items: usize) -> Vec<Vec<u
         }
         // In a top-k ranking, every ranked item beats every unranked item.
         if ranking.len() < n_items {
+            tail.clear();
+            tail.extend((0..n_items).filter(|&item| !seen[item]));
             for &first in ranking {
-                for (second, was_seen) in seen.iter().enumerate() {
-                    if !was_seen {
-                        wins[first][second] += 1;
-                    }
+                let row = &mut wins[first];
+                for &second in &tail {
+                    row[second] += 1;
                 }
             }
         }

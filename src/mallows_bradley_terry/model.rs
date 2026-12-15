@@ -40,22 +40,27 @@ pub fn fit(rankings: &[Vec<String>]) -> Result<MallowsBradleyTerryFit, String> {
         }
     }
 
+    let mut seen = vec![false; m];
+    let mut tail = Vec::new();
     let log_likelihood = encoded
         .iter()
         .map(|ranking| {
-            let mut seen = vec![false; m];
+            seen.fill(false);
             for &item in ranking {
                 seen[item] = true;
             }
+            tail.clear();
+            if ranking.len() < m {
+                tail.extend((0..m).filter(|&item| !seen[item]));
+            }
             let mut value = 0.0;
             for (position, &first) in ranking.iter().enumerate() {
+                let row = &probabilities[first];
                 for &second in ranking.iter().skip(position + 1) {
-                    value += probabilities[first][second].max(EPS).ln();
+                    value += row[second].max(EPS).ln();
                 }
-                for (second, was_seen) in seen.iter().enumerate() {
-                    if !was_seen {
-                        value += probabilities[first][second].max(EPS).ln();
-                    }
+                for &second in &tail {
+                    value += row[second].max(EPS).ln();
                 }
             }
             value
