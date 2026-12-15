@@ -18,6 +18,7 @@ pip install rankmodels
 | [RaoKupper](examples/rao_kupper.ipynb)                      | Pairwise comparisons with ties | Threshold-based                |    —    |      [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RektPunk/rankmodels/blob/main/examples/rao_kupper.ipynb)       |
 | [Mallows](examples/mallows.ipynb)                           | Complete rankings              | Kendall distance               |    ✓    |        [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RektPunk/rankmodels/blob/main/examples/mallows.ipynb)        |
 | [MallowsCayley](examples/mallows_cayley.ipynb)              | Complete rankings              | Cayley distance                |    ✓    |    [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RektPunk/rankmodels/blob/main/examples/mallows_cayley.ipynb)     |
+| [MallowsHamming](examples/mallows_hamming.ipynb)            | Complete rankings              | Hamming distance               |    ✓    |    [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RektPunk/rankmodels/blob/main/examples/mallows_hamming.ipynb)    |
 | [GeneralizedMallows](examples/generalized_mallows.ipynb)    | Complete rankings              | Stage-wise Kendall distance    |    ✓    |  [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RektPunk/rankmodels/blob/main/examples/generalized_mallows.ipynb)  |
 | [BabingtonSmith](examples/babington_smith.ipynb)            | Complete or partial rankings   | Pairwise product               |    ✓    |    [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RektPunk/rankmodels/blob/main/examples/babington_smith.ipynb)    |
 | [MallowsBradleyTerry](examples/mallows_bradley_terry.ipynb) | Complete or partial rankings   | Bradley-Terry pairwise product |    ✓    | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RektPunk/rankmodels/blob/main/examples/mallows_bradley_terry.ipynb) |
@@ -31,6 +32,7 @@ pip install rankmodels
 - **Pairwise comparisons with ties:** Use `Davidson` or `RaoKupper`, depending on the tie model.
 - **Complete rankings with a common dispersion parameter:** Use `Mallows`.
 - **Complete rankings where dispersion is defined by transposition distance:** Use `MallowsCayley`.
+- **Complete rankings where dispersion is defined by misplaced-item distance:** Use `MallowsHamming`.
 - **Complete rankings with stage-specific dispersion:** Use `GeneralizedMallows`.
 - **Complete or partial rankings modeled through pairwise products:** Use `BabingtonSmith`.
 - **Complete or partial rankings with Bradley-Terry pairwise structure:** Use `MallowsBradleyTerry`.
