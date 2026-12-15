@@ -18,7 +18,7 @@ pub struct GeneralizedMallowsFit {
 
 pub fn fit(rankings: &[Vec<String>]) -> Result<GeneralizedMallowsFit, String> {
     let (items, encoded) = encode_rankings(rankings)?;
-    let wins = pairwise_wins(&encoded);
+    let wins = pairwise_wins(&encoded, items.len());
     let initial = fit_mallows(rankings)?;
     let index = index_items(&items)?;
     let initial_center: Vec<usize> = initial

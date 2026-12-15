@@ -129,13 +129,28 @@ pub(crate) fn validate_unique(items: &[String]) -> Result<(), String> {
 }
 
 /// Count, for each ordered pair, how often the first item is ranked above the second.
-pub(crate) fn pairwise_wins(encoded: &[Vec<usize>]) -> Vec<Vec<u64>> {
-    let n_items = encoded.first().map_or(0, Vec::len);
+/// Rankings may be partial top-k lists over a fixed item universe:
+/// items listed earlier beat later listed items, and every listed item beats every unlisted item.
+/// Unlisted items are treated as an unordered tail, so no win is recorded between them.
+pub(crate) fn pairwise_wins(encoded: &[Vec<usize>], n_items: usize) -> Vec<Vec<u64>> {
     let mut wins = vec![vec![0_u64; n_items]; n_items];
+    let mut seen = vec![false; n_items];
     for ranking in encoded {
+        seen.fill(false);
         for (position, &first) in ranking.iter().enumerate() {
+            seen[first] = true;
             for &second in ranking.iter().skip(position + 1) {
                 wins[first][second] += 1;
+            }
+        }
+        // In a top-k ranking, every ranked item beats every unranked item.
+        if ranking.len() < n_items {
+            for &first in ranking {
+                for (second, was_seen) in seen.iter().enumerate() {
+                    if !was_seen {
+                        wins[first][second] += 1;
+                    }
+                }
             }
         }
     }
@@ -182,11 +197,29 @@ mod tests {
     #[test]
     fn pairwise_wins_counts_ranked_pairs() {
         let encoded = vec![vec![0, 1, 2], vec![2, 0, 1]];
-        let wins = pairwise_wins(&encoded);
+        let wins = pairwise_wins(&encoded, 3);
         assert_eq!(wins[0][1], 2);
         assert_eq!(wins[2][0], 1);
         assert_eq!(wins[1][2], 1);
         assert_eq!(wins[1][0], 0);
+    }
+
+    #[test]
+    fn pairwise_wins_treats_unlisted_as_topk_tail() {
+        // items 0:a,1:b,2:c,3:d ; ranking [a, c] means a>c, a>b, a>d, c>b, c>d
+        let encoded = vec![vec![0, 2]];
+        let wins = pairwise_wins(&encoded, 4);
+        assert_eq!(wins[0][2], 1);
+        assert_eq!(wins[0][1], 1);
+        assert_eq!(wins[0][3], 1);
+        assert_eq!(wins[2][1], 1);
+        assert_eq!(wins[2][3], 1);
+        // unlisted items b,d have no observed order between them
+        assert_eq!(wins[1][3], 0);
+        assert_eq!(wins[3][1], 0);
+        // no reverse wins
+        assert_eq!(wins[1][0], 0);
+        assert_eq!(wins[3][0], 0);
     }
 
     #[test]

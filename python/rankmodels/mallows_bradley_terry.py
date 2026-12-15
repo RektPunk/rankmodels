@@ -32,7 +32,7 @@ class MallowsBradleyTerry(Model):
         self._matrix_signature = None
 
     def fit(self, rankings: Sequence[Sequence[str]]) -> Self:
-        """Estimate item abilities and Bradley-Terry pairwise probabilities."""
+        """Estimate item abilities and Bradley-Terry pairwise probabilities from complete or top-k rankings."""
         rows = ranking_rows(rankings)
         result = mallows_bradley_terry_fit(rows)
 

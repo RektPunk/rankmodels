@@ -68,14 +68,32 @@ fn rejects_invalid_rankings_and_mismatched_matrices() {
     assert!(fit(&[vec!["a".to_string()]]).is_err());
 
     let model = fit(&rankings()).unwrap();
-    let other = vec![vec!["a".to_string()], vec!["b".to_string()]];
-    assert!(log_prob(&other, &model.items, &model.probabilities).is_err());
+    let other = vec![vec!["a".to_string()], vec!["z".to_string()]];
+    let err = log_prob(&other, &model.items, &model.probabilities).unwrap_err();
+    assert!(err.contains("unknown item"));
 
     let items = vec!["a".to_string(), "b".to_string(), "c".to_string()];
     let probabilities = vec![vec![0.5, 0.7], vec![0.3, 0.5]];
     let rows = vec![vec!["a".to_string(), "b".to_string(), "c".to_string()]];
     let error = log_prob(&rows, &items, &probabilities).unwrap_err();
     assert!(error.contains("probability matrix must match items"));
+}
+
+#[test]
+fn partial_rankings_union_items_and_sum_to_log_likelihood() {
+    let rows = vec![
+        vec!["a".to_string()],
+        vec!["a".to_string()],
+        vec!["b".to_string()],
+        vec!["b".to_string(), "c".to_string()],
+    ];
+    let model = fit(&rows).unwrap();
+
+    assert_eq!(model.items, ["a", "b", "c"]);
+    let terms = log_prob(&rows, &model.items, &model.probabilities).unwrap();
+    let sum: f64 = terms.iter().sum();
+    assert!((sum - model.log_likelihood).abs() < 1e-10);
+    assert!(terms.iter().all(|term| term.is_finite() && *term <= 0.0));
 }
 
 #[test]

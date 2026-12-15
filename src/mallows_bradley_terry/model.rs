@@ -1,6 +1,6 @@
 use crate::babington_smith::model::log_prob as babington_smith_log_prob;
 use crate::constants::{EPS, NEUTRAL_PROBABILITY, SMOOTHING_COUNT};
-use crate::ranking::{encode_rankings, pairwise_wins};
+use crate::ranking::{encode_partial_rankings, pairwise_wins};
 
 #[derive(Clone, Debug)]
 pub struct MallowsBradleyTerryFit {
@@ -12,9 +12,9 @@ pub struct MallowsBradleyTerryFit {
 }
 
 pub fn fit(rankings: &[Vec<String>]) -> Result<MallowsBradleyTerryFit, String> {
-    let (items, encoded) = encode_rankings(rankings)?;
+    let (items, encoded) = encode_partial_rankings(rankings)?;
     let m = items.len();
-    let wins = pairwise_wins(&encoded);
+    let wins = pairwise_wins(&encoded, m);
 
     let mut abilities: Vec<f64> = (0..m)
         .map(|first| {
@@ -43,17 +43,22 @@ pub fn fit(rankings: &[Vec<String>]) -> Result<MallowsBradleyTerryFit, String> {
     let log_likelihood = encoded
         .iter()
         .map(|ranking| {
-            ranking
-                .iter()
-                .enumerate()
-                .map(|(position, &first)| {
-                    ranking
-                        .iter()
-                        .skip(position + 1)
-                        .map(|&second| probabilities[first][second].max(EPS).ln())
-                        .sum::<f64>()
-                })
-                .sum::<f64>()
+            let mut seen = vec![false; m];
+            for &item in ranking {
+                seen[item] = true;
+            }
+            let mut value = 0.0;
+            for (position, &first) in ranking.iter().enumerate() {
+                for &second in ranking.iter().skip(position + 1) {
+                    value += probabilities[first][second].max(EPS).ln();
+                }
+                for (second, was_seen) in seen.iter().enumerate() {
+                    if !was_seen {
+                        value += probabilities[first][second].max(EPS).ln();
+                    }
+                }
+            }
+            value
         })
         .sum();
 

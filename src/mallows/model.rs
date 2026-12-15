@@ -20,7 +20,7 @@ pub struct MallowsFit {
 pub fn fit(rankings: &[Vec<String>]) -> Result<MallowsFit, String> {
     let (items, encoded) = encode_rankings(rankings)?;
     let n_items = items.len();
-    let wins = pairwise_wins(&encoded);
+    let wins = pairwise_wins(&encoded, n_items);
 
     let (center_indices, distance) = if n_items <= MAX_EXACT_ITEMS {
         exact_center(&wins)

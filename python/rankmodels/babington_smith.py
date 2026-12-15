@@ -30,7 +30,7 @@ class BabingtonSmith(Model):
         self._matrix_signature = None
 
     def fit(self, rankings: Sequence[Sequence[str]]) -> Self:
-        """Estimate each pairwise probability from complete rankings."""
+        """Estimate each pairwise probability from complete or top-k rankings."""
         rows = ranking_rows(rankings)
         result = babington_smith_fit(rows)
 

@@ -1,7 +1,7 @@
 use crate::constants::{
     EPS, MATCH_MATRIX_ITEMS, MIN_ITEMS, MIN_ITEMS_ERROR, NEUTRAL_PROBABILITY, SMOOTHING_COUNT,
 };
-use crate::ranking::{encode_against, encode_rankings, pairwise_wins};
+use crate::ranking::{encode_partial_against, encode_partial_rankings, pairwise_wins};
 
 const COMPLEMENT_TOL: f64 = 1e-8;
 
@@ -41,14 +41,18 @@ pub(crate) fn validate_probabilities(probabilities: &[Vec<f64>]) -> Result<(), S
 }
 
 pub fn fit(rankings: &[Vec<String>]) -> Result<BabingtonSmithFit, String> {
-    let (items, encoded) = encode_rankings(rankings)?;
+    let (items, encoded) = encode_partial_rankings(rankings)?;
     let m = items.len();
-    let wins = pairwise_wins(&encoded);
-    let total = encoded.len() as f64;
+    let wins = pairwise_wins(&encoded, m);
     let mut probabilities = vec![vec![NEUTRAL_PROBABILITY; m]; m];
     for first in 0..m {
         for second in first + 1..m {
-            let estimate = (wins[first][second] as f64 + SMOOTHING_COUNT) / (total + 1.0);
+            let n_obs = wins[first][second] + wins[second][first];
+            let estimate = if n_obs == 0 {
+                NEUTRAL_PROBABILITY
+            } else {
+                (wins[first][second] as f64 + SMOOTHING_COUNT) / (n_obs as f64 + 1.0)
+            };
             probabilities[first][second] = estimate;
             probabilities[second][first] = 1.0 - estimate;
         }
@@ -67,20 +71,27 @@ fn log_prob_encoded(
     probabilities: &[Vec<f64>],
 ) -> Result<Vec<f64>, String> {
     validate_probabilities(probabilities)?;
+    let m = probabilities.len();
     Ok(encoded
         .iter()
         .map(|ranking| {
-            ranking
-                .iter()
-                .enumerate()
-                .map(|(position, &first)| {
-                    ranking
-                        .iter()
-                        .skip(position + 1)
-                        .map(|&second| probabilities[first][second].max(EPS).ln())
-                        .sum::<f64>()
-                })
-                .sum()
+            let mut seen = vec![false; m];
+            for &item in ranking {
+                seen[item] = true;
+            }
+            let mut value = 0.0;
+            for (position, &first) in ranking.iter().enumerate() {
+                for &second in ranking.iter().skip(position + 1) {
+                    value += probabilities[first][second].max(EPS).ln();
+                }
+                // Top-k: every ranked item beats every unranked item.
+                for (second, was_seen) in seen.iter().enumerate() {
+                    if !was_seen {
+                        value += probabilities[first][second].max(EPS).ln();
+                    }
+                }
+            }
+            value
         })
         .collect())
 }
@@ -93,6 +104,6 @@ pub fn log_prob(
     if items.len() != probabilities.len() {
         return Err(MATCH_MATRIX_ITEMS.to_string());
     }
-    let encoded = encode_against(rankings, items)?;
+    let encoded = encode_partial_against(rankings, items)?;
     log_prob_encoded(&encoded, probabilities)
 }
