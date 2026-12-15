@@ -42,14 +42,15 @@ class MallowsBradleyTerry(Model):
             item: float(result.abilities[index])
             for index, item in enumerate(self.items)
         }
+        matrix = result.probabilities
         self.probabilities = {}
-        for first in range(len(self.items)):
+        for first, first_item in enumerate(self.items):
+            row = matrix[first]
             for second in range(first + 1, len(self.items)):
-                value = float(result.probabilities[first][second])
-                self.probabilities[(self.items[first], self.items[second])] = value
-                self.probabilities[(self.items[second], self.items[first])] = (
-                    1.0 - value
-                )
+                value = float(row[second])
+                second_item = self.items[second]
+                self.probabilities[(first_item, second_item)] = value
+                self.probabilities[(second_item, first_item)] = 1.0 - value
         self.log_likelihood = float(result.log_likelihood)
         self.n_items = len(self.items)
         self.n_rankings = int(result.n_rankings)
