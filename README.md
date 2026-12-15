@@ -22,7 +22,7 @@ pip install rankmodels
 | [MallowsBradleyTerry](examples/mallows_bradley_terry.ipynb) | Complete or partial rankings   | Bradley-Terry pairwise product |    ✓    | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RektPunk/rankmodels/blob/main/examples/mallows_bradley_terry.ipynb) |
 | [PlackettLuce](examples/plackett_luce.ipynb)                | Complete or partial rankings   | Sequential choice              |    ✓    |     [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RektPunk/rankmodels/blob/main/examples/plackett_luce.ipynb)     |
 
-A dash means the feature does not apply or is not supported. Models marked ✓ can sample complete rankings from their fitted distributions.
+`—`: not supported. `✓`: can sample complete rankings.
 
 ## Choosing a model
 
