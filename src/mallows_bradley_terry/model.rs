@@ -32,11 +32,10 @@ pub fn fit(rankings: &[Vec<String>]) -> Result<MallowsBradleyTerryFit, String> {
 
     let mut probabilities = vec![vec![NEUTRAL_PROBABILITY; m]; m];
     for first in 0..m {
-        for second in 0..m {
-            if first != second {
-                probabilities[first][second] =
-                    abilities[first] / (abilities[first] + abilities[second]);
-            }
+        for second in first + 1..m {
+            let estimate = abilities[first] / (abilities[first] + abilities[second]);
+            probabilities[first][second] = estimate;
+            probabilities[second][first] = 1.0 - estimate;
         }
     }
 
