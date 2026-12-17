@@ -37,5 +37,5 @@ pip install rankmodels
 - **Complete rankings with stage-specific dispersion:** Use `GeneralizedMallows`.
 - **Complete or partial rankings modeled through pairwise products:** Use `BabingtonSmith`.
 - **Complete or partial rankings with Bradley-Terry pairwise structure:** Use `MallowsBradleyTerry`.
-- **Complete or partial rankings:** Use `PlackettLuce` for a sequential choice model.
-- **Complete or partial rankings with rank-dependent noise:** Use `Benter` for stage-wise damped sequential choice.
+- **Complete or partial rankings with sequential choice:** Use `PlackettLuce`.
+- **Complete or partial rankings with rank-dependent damping:** Use `Benter`.
