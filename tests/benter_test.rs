@@ -45,7 +45,12 @@ fn fit_recovers_ability_order() {
     assert_eq!(fitted.coef_names, vec!["a", "b"]);
     assert!(fitted.coefficients[0] > fitted.coefficients[1]);
     assert!(fitted.coefficients[1] > 0.0);
-    assert!(fitted.std_errors.iter().all(|value| value.is_finite() && *value > 0.0));
+    assert!(
+        fitted
+            .std_errors
+            .iter()
+            .all(|value| value.is_finite() && *value > 0.0)
+    );
     assert_eq!(fitted.damping[0], 1.0);
     assert!(fitted.damping[1] <= 1.0);
     assert!(fitted.log_likelihood.is_finite());
@@ -85,15 +90,10 @@ fn all_ones_damping_matches_plackett_luce() {
 fn log_prob_sums_to_log_likelihood() {
     let data = rankings();
     let fitted = fit(&data, 1e-10, 100).unwrap();
-    let total: f64 = log_prob(
-        &data,
-        &fitted.coefficients,
-        &fitted.items,
-        &fitted.damping,
-    )
-    .unwrap()
-    .iter()
-    .sum();
+    let total: f64 = log_prob(&data, &fitted.coefficients, &fitted.items, &fitted.damping)
+        .unwrap()
+        .iter()
+        .sum();
 
     assert!((total - fitted.log_likelihood).abs() < 1e-8);
 }
@@ -122,37 +122,16 @@ fn normalizer_sums_to_one() {
 
 #[test]
 fn partial_rankings_are_supported() {
-    let data = rows(&[
-        &["a"],
-        &["a"],
-        &["a"],
-        &["b"],
-        &["a", "c"],
-        &["a", "c"],
-    ]);
+    let data = rows(&[&["a"], &["a"], &["a"], &["b"], &["a", "c"], &["a", "c"]]);
     let fitted = fit(&data, 1e-10, 100).unwrap();
 
     assert_eq!(fitted.items, vec!["a", "b", "c"]);
     assert!(fitted.damping.iter().all(|value| *value <= 1.0));
-    let terms = log_prob(
-        &data,
-        &fitted.coefficients,
-        &fitted.items,
-        &fitted.damping,
-    )
-    .unwrap();
+    let terms = log_prob(&data, &fitted.coefficients, &fitted.items, &fitted.damping).unwrap();
     assert!(terms.iter().all(|value| value.is_finite()));
     assert!((terms.iter().sum::<f64>() - fitted.log_likelihood).abs() < 1e-8);
 
-    for ranking in sample(
-        &fitted.coefficients,
-        &fitted.items,
-        &fitted.damping,
-        5,
-        42,
-    )
-    .unwrap()
-    {
+    for ranking in sample(&fitted.coefficients, &fitted.items, &fitted.damping, 5, 42).unwrap() {
         assert_eq!(ranking.len(), 3);
         assert_eq!(ranking.iter().collect::<HashSet<_>>().len(), 3);
     }
@@ -258,18 +237,6 @@ fn validation_errors() {
     assert!(log_prob(&rankings(), &coefficients, &items, &[1.0]).is_err());
     assert!(log_prob(&rankings(), &coefficients, &items, &[1.0, 1.1]).is_err());
     assert!(log_prob(&rankings(), &coefficients, &items, &[0.5, 0.5]).is_err());
-    assert!(log_prob(
-        &rankings(),
-        &[f64::NAN, -0.5],
-        &items,
-        &damping
-    )
-    .is_err());
-    assert!(log_prob(
-        &rankings(),
-        &coefficients,
-        &items,
-        &[1.0, f64::NAN]
-    )
-    .is_err());
+    assert!(log_prob(&rankings(), &[f64::NAN, -0.5], &items, &damping).is_err());
+    assert!(log_prob(&rankings(), &coefficients, &items, &[1.0, f64::NAN]).is_err());
 }

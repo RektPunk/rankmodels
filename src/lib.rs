@@ -20,9 +20,7 @@ pub mod thurstone;
 use babington_smith::python::{
     PyBabingtonSmithFit, babington_smith_fit, babington_smith_log_prob, babington_smith_sample,
 };
-use benter::python::{
-    PyBenterFit, benter_fit, benter_log_prob, benter_predict, benter_sample,
-};
+use benter::python::{PyBenterFit, benter_fit, benter_log_prob, benter_predict, benter_sample};
 use bradley_terry::python::{
     PyBradleyTerryFit, bradley_terry_fit, bradley_terry_log_prob, bradley_terry_predict,
     bradley_terry_sample,

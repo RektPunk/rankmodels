@@ -38,12 +38,7 @@ fn damping_at(damping: &[f64], stage: usize) -> f64 {
 ///
 /// Writes probabilities into `out` and returns `log(sum_j exp(alpha * beta_j))` over available
 /// items. The max-shift keeps the exponentials finite.
-fn stage_probabilities_into(
-    beta: &[f64],
-    alpha: f64,
-    available: &[bool],
-    out: &mut [f64],
-) -> f64 {
+fn stage_probabilities_into(beta: &[f64], alpha: f64, available: &[bool], out: &mut [f64]) -> f64 {
     let mut maximum = f64::NEG_INFINITY;
     for (item, &is_available) in available.iter().enumerate() {
         if is_available {
@@ -193,7 +188,11 @@ pub fn fit(rankings: &[Vec<String>], tol: f64, max_iter: usize) -> Result<Benter
 
     for _ in 0..max_iter {
         let current = accumulate(&encoded, &beta, &damping, p);
-        let step = solve(current.beta_information.clone(), &current.beta_gradient, RIDGE)?;
+        let step = solve(
+            current.beta_information.clone(),
+            &current.beta_gradient,
+            RIDGE,
+        )?;
         let mut delta = 0.0_f64;
 
         for (item, &change) in step.iter().enumerate() {
@@ -202,7 +201,8 @@ pub fn fit(rankings: &[Vec<String>], tol: f64, max_iter: usize) -> Result<Benter
             beta[item] = next;
         }
         for stage in 1..damping.len() {
-            let step = current.damping_gradient[stage] / (current.damping_information[stage] + RIDGE);
+            let step =
+                current.damping_gradient[stage] / (current.damping_information[stage] + RIDGE);
             let next = (damping[stage] + step).clamp(MIN_DAMPING, 1.0);
             delta = delta.max((next - damping[stage]).abs());
             damping[stage] = next;
