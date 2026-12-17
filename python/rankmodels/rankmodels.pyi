@@ -1,5 +1,23 @@
 from collections.abc import Sequence
 
+class BenterFit:
+    @property
+    def coefficients(self) -> list[float]: ...
+    @property
+    def coef_names(self) -> list[str]: ...
+    @property
+    def std_errors(self) -> list[float]: ...
+    @property
+    def damping(self) -> list[float]: ...
+    @property
+    def damping_se(self) -> list[float]: ...
+    @property
+    def items(self) -> list[str]: ...
+    @property
+    def log_likelihood(self) -> float: ...
+    @property
+    def converged(self) -> bool: ...
+
 class BradleyTerryFit:
     @property
     def coefficients(self) -> list[float]: ...
@@ -254,6 +272,25 @@ def mallows_hamming_log_prob(
 ) -> list[float]: ...
 def mallows_hamming_sample(
     center: Sequence[str], phi: float, n_samples: int, seed: int
+) -> list[list[str]]: ...
+def benter_fit(
+    rankings: Sequence[Sequence[str]], tol: float = 1e-10, max_iter: int = 100
+) -> BenterFit: ...
+def benter_log_prob(
+    rankings: Sequence[Sequence[str]],
+    coefficients: Sequence[float],
+    items: Sequence[str],
+    damping: Sequence[float],
+) -> list[float]: ...
+def benter_predict(
+    coefficients: Sequence[float], left: Sequence[int], right: Sequence[int]
+) -> list[float]: ...
+def benter_sample(
+    coefficients: Sequence[float],
+    items: Sequence[str],
+    damping: Sequence[float],
+    n_samples: int = 1,
+    seed: int = 42,
 ) -> list[list[str]]: ...
 def generalized_mallows_fit(
     rankings: Sequence[Sequence[str]],

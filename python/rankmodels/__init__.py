@@ -1,4 +1,5 @@
 from .babington_smith import BabingtonSmith
+from .benter import Benter
 from .bradley_terry import BradleyTerry
 from .davidson import Davidson
 from .generalized_mallows import GeneralizedMallows
@@ -12,6 +13,7 @@ from .thurstone import Thurstone
 
 __all__ = [
     "BabingtonSmith",
+    "Benter",
     "BradleyTerry",
     "Davidson",
     "GeneralizedMallows",

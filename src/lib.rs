@@ -1,6 +1,7 @@
 use pyo3::prelude::*;
 
 pub mod babington_smith;
+pub mod benter;
 pub mod bradley_terry;
 pub(crate) mod constants;
 pub mod davidson;
@@ -18,6 +19,9 @@ pub mod thurstone;
 
 use babington_smith::python::{
     PyBabingtonSmithFit, babington_smith_fit, babington_smith_log_prob, babington_smith_sample,
+};
+use benter::python::{
+    PyBenterFit, benter_fit, benter_log_prob, benter_predict, benter_sample,
 };
 use bradley_terry::python::{
     PyBradleyTerryFit, bradley_terry_fit, bradley_terry_log_prob, bradley_terry_predict,
@@ -50,6 +54,7 @@ use thurstone::python::{
 
 #[pymodule]
 fn rankmodels(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_class::<PyBenterFit>()?;
     m.add_class::<PyBradleyTerryFit>()?;
     m.add_class::<PyDavidsonFit>()?;
     m.add_class::<PyGeneralizedMallowsFit>()?;
@@ -65,6 +70,11 @@ fn rankmodels(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(babington_smith_fit, m)?)?;
     m.add_function(wrap_pyfunction!(babington_smith_log_prob, m)?)?;
     m.add_function(wrap_pyfunction!(babington_smith_sample, m)?)?;
+
+    m.add_function(wrap_pyfunction!(benter_fit, m)?)?;
+    m.add_function(wrap_pyfunction!(benter_log_prob, m)?)?;
+    m.add_function(wrap_pyfunction!(benter_predict, m)?)?;
+    m.add_function(wrap_pyfunction!(benter_sample, m)?)?;
 
     m.add_function(wrap_pyfunction!(bradley_terry_fit, m)?)?;
     m.add_function(wrap_pyfunction!(bradley_terry_predict, m)?)?;

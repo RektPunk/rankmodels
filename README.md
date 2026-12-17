@@ -23,6 +23,7 @@ pip install rankmodels
 | [BabingtonSmith](examples/babington_smith.ipynb)            | Complete or partial rankings   | Pairwise product               |    ✓    |    [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RektPunk/rankmodels/blob/main/examples/babington_smith.ipynb)    |
 | [MallowsBradleyTerry](examples/mallows_bradley_terry.ipynb) | Complete or partial rankings   | Bradley-Terry pairwise product |    ✓    | [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RektPunk/rankmodels/blob/main/examples/mallows_bradley_terry.ipynb) |
 | [PlackettLuce](examples/plackett_luce.ipynb)                | Complete or partial rankings   | Sequential choice              |    ✓    |     [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RektPunk/rankmodels/blob/main/examples/plackett_luce.ipynb)     |
+| [Benter](examples/benter.ipynb)                             | Complete or partial rankings   | Stage-wise damped PL           |    ✓    |        [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/RektPunk/rankmodels/blob/main/examples/benter.ipynb)         |
 
 `—`: not supported. `✓`: can sample complete rankings.
 
@@ -37,3 +38,4 @@ pip install rankmodels
 - **Complete or partial rankings modeled through pairwise products:** Use `BabingtonSmith`.
 - **Complete or partial rankings with Bradley-Terry pairwise structure:** Use `MallowsBradleyTerry`.
 - **Complete or partial rankings:** Use `PlackettLuce` for a sequential choice model.
+- **Complete or partial rankings with rank-dependent noise:** Use `Benter` for stage-wise damped sequential choice.
