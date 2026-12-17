@@ -15,8 +15,12 @@ pub fn fit(rankings: &[Vec<String>]) -> Result<MallowsHammingFit, String> {
 
     let frequencies = position_frequencies(&encoded, n_items);
     let center_indices = assignment_center(&frequencies);
-    let matches = total_matches(&encoded, &center_indices);
-    let distance = encoded.len() as u64 * n_items as u64 - matches;
+    let matches: u64 = center_indices
+        .iter()
+        .enumerate()
+        .map(|(position, &item)| frequencies[position][item])
+        .sum();
+    let distance = (encoded.len() as u64).saturating_mul(n_items as u64) - matches;
 
     let center = center_indices
         .into_iter()
@@ -80,65 +84,52 @@ fn position_frequencies(encoded: &[Vec<usize>], n_items: usize) -> Vec<Vec<u64>>
     frequencies
 }
 
-fn total_matches(encoded: &[Vec<usize>], center: &[usize]) -> u64 {
-    encoded
-        .iter()
-        .map(|ranking| {
-            ranking
-                .iter()
-                .enumerate()
-                .filter(|(position, item)| center[*position] == **item)
-                .count() as u64
-        })
-        .sum()
-}
-
 /// Maximum-weight assignment of items to center positions, solved as a
 /// minimum-cost assignment on `max_frequency - frequency`.
 fn assignment_center(frequencies: &[Vec<u64>]) -> Vec<usize> {
     let max_frequency = frequencies.iter().flatten().copied().max().unwrap_or(0);
-    let costs: Vec<Vec<i64>> = frequencies
-        .iter()
-        .map(|row| {
-            row.iter()
-                .map(|&value| (max_frequency - value) as i64)
-                .collect()
-        })
-        .collect();
-    hungarian(&costs)
+
+    hungarian(frequencies, max_frequency)
 }
 
-/// O(n^3) Hungarian algorithm with potentials. Returns the row assigned to
-/// each column.
-fn hungarian(costs: &[Vec<i64>]) -> Vec<usize> {
-    let n_items = costs.len();
+/// O(n^3) Hungarian algorithm with potentials.
+/// Returns the row assigned to each column.
+fn hungarian(frequencies: &[Vec<u64>], max_frequency: u64) -> Vec<usize> {
+    let n_items = frequencies.len();
     let mut row_potential = vec![0_i64; n_items + 1];
     let mut column_potential = vec![0_i64; n_items + 1];
     let mut row_for_column = vec![0_usize; n_items + 1];
     let mut way = vec![0_usize; n_items + 1];
 
+    let mut minimum = vec![i64::MAX; n_items + 1];
+    let mut used = vec![false; n_items + 1];
     for row in 1..=n_items {
         row_for_column[0] = row;
+        minimum.fill(i64::MAX);
+        used.fill(false);
+
         let mut column = 0;
-        let mut minimum = vec![i64::MAX; n_items + 1];
-        let mut used = vec![false; n_items + 1];
 
         loop {
             used[column] = true;
             let current_row = row_for_column[column];
             let mut delta = i64::MAX;
             let mut next_column = 0;
+
             for candidate in 1..=n_items {
                 if used[candidate] {
                     continue;
                 }
-                let reduced = costs[current_row - 1][candidate - 1]
-                    - row_potential[current_row]
-                    - column_potential[candidate];
+
+                let cost = (max_frequency - frequencies[current_row - 1][candidate - 1]) as i64;
+
+                let reduced = cost - row_potential[current_row] - column_potential[candidate];
+
                 if reduced < minimum[candidate] {
                     minimum[candidate] = reduced;
                     way[candidate] = column;
                 }
+
                 if minimum[candidate] < delta {
                     delta = minimum[candidate];
                     next_column = candidate;
@@ -150,7 +141,7 @@ fn hungarian(costs: &[Vec<i64>]) -> Vec<usize> {
                     row_potential[row_for_column[candidate]] += delta;
                     column_potential[candidate] -= delta;
                 } else if candidate != 0 {
-                    minimum[candidate] = minimum[candidate].saturating_sub(delta);
+                    minimum[candidate] -= delta;
                 }
             }
 
@@ -174,6 +165,7 @@ fn hungarian(costs: &[Vec<i64>]) -> Vec<usize> {
     for (column, &row) in row_for_column[1..].iter().enumerate() {
         column_for_row[row - 1] = column;
     }
+
     column_for_row
 }
 
@@ -222,39 +214,41 @@ fn log_partition(phi: f64, n_items: usize) -> f64 {
     if n_items <= 1 || phi == 0.0 {
         return 0.0;
     }
-    let mut terms = Vec::with_capacity(n_items + 1);
-    terms.push(0.0);
-    for count in 1..=n_items {
-        if phi == 1.0 {
-            terms.push(f64::NEG_INFINITY);
-        } else {
-            let ratio = ((1.0 - phi) / phi).ln();
-            terms.push(count as f64 * ratio - log_factorial(count));
-        }
+
+    let log_factorial_n = log_factorial(n_items);
+    if phi == 1.0 {
+        return log_factorial_n;
     }
-    log_factorial(n_items) + n_items as f64 * phi.ln() + log_sum_exp(&terms)
+
+    let ratio = ((1.0 - phi) / phi).ln();
+    let mut log_sum = 0.0;
+    let mut log_factorial = 0.0;
+    for count in 1..=n_items {
+        log_factorial += (count as f64).ln();
+
+        let term = count as f64 * ratio - log_factorial;
+        log_sum = log_add_exp(log_sum, term);
+    }
+
+    log_factorial_n + n_items as f64 * phi.ln() + log_sum
+}
+
+fn log_add_exp(a: f64, b: f64) -> f64 {
+    let maximum = a.max(b);
+    if maximum == f64::NEG_INFINITY {
+        return maximum;
+    }
+
+    maximum + ((a - maximum).exp() + (b - maximum).exp()).ln()
 }
 
 fn log_factorial(value: usize) -> f64 {
     (2..=value).map(|number| (number as f64).ln()).sum()
 }
 
-fn log_sum_exp(values: &[f64]) -> f64 {
-    let maximum = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-    if maximum == f64::NEG_INFINITY {
-        return maximum;
-    }
-    maximum
-        + values
-            .iter()
-            .map(|value| (value - maximum).exp())
-            .sum::<f64>()
-            .ln()
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{expected_distance, hamming_distance, hungarian, log_partition};
+    use super::{assignment_center, expected_distance, hamming_distance, log_partition};
 
     #[test]
     fn distance_counts_misplaced_items() {
@@ -266,7 +260,14 @@ mod tests {
     #[test]
     fn hungarian_matches_brute_force_assignment() {
         let costs = vec![vec![3, 0, 1], vec![2, 4, 0], vec![1, 2, 3]];
-        let assignment = hungarian(&costs);
+        let max_cost = 4;
+
+        let frequencies: Vec<Vec<u64>> = costs
+            .iter()
+            .map(|row| row.iter().map(|&cost| (max_cost - cost) as u64).collect())
+            .collect();
+
+        let assignment = assignment_center(&frequencies);
         let cost: i64 = assignment
             .iter()
             .enumerate()
