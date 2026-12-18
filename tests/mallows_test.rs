@@ -19,16 +19,16 @@ fn permutations(values: &mut [String], next: usize, output: &mut Vec<Vec<String>
     }
 }
 
-fn total_distance(rankings: &[Vec<String>], center: &[String]) -> u64 {
+fn total_distance(rankings: &[Vec<String>], center: &[String]) -> f64 {
     rankings
         .iter()
         .map(|ranking| {
-            let mut distance = 0;
+            let mut distance = 0.0_f64;
             for i in 0..ranking.len() {
                 for j in i + 1..ranking.len() {
                     let center_i = center.iter().position(|item| item == &ranking[i]).unwrap();
                     let center_j = center.iter().position(|item| item == &ranking[j]).unwrap();
-                    distance += u64::from(center_i > center_j);
+                    distance += if center_i > center_j { 1.0 } else { 0.0 };
                 }
             }
             distance
@@ -39,9 +39,9 @@ fn total_distance(rankings: &[Vec<String>], center: &[String]) -> u64 {
 #[test]
 fn exact_consensus_and_zero_dispersion() {
     let data = rankings(&[&["a", "b", "c"], &["a", "b", "c"]]);
-    let fit = fit(&data).unwrap();
+    let fit = fit(&data, &vec![1.0; data.len()]).unwrap();
     assert_eq!(fit.center, vec!["a", "b", "c"]);
-    assert_eq!(fit.distance, 0);
+    assert_eq!(fit.distance, 0 as f64);
     assert_eq!(fit.phi, 0.0);
     assert_eq!(fit.log_likelihood, 0.0);
 }
@@ -56,7 +56,7 @@ fn uniform_sample_has_uniform_dispersion() {
         &["c", "a", "b"],
         &["c", "b", "a"],
     ]);
-    let fit = fit(&data).unwrap();
+    let fit = fit(&data, &vec![1.0; data.len()]).unwrap();
     assert_eq!(fit.phi, 1.0);
     assert!((fit.log_likelihood + 6.0_f64.ln() * 6.0).abs() < 1e-12);
 }
@@ -74,10 +74,10 @@ fn log_prob_matches_kendall_distance() {
 #[test]
 fn rejects_incomplete_and_duplicate_rankings() {
     let incomplete = rankings(&[&["a", "b"], &["a", "c"]]);
-    assert!(fit(&incomplete).is_err());
+    assert!(fit(&incomplete, &vec![1.0; incomplete.len()]).is_err());
 
     let duplicate = rankings(&[&["a", "a"]]);
-    assert!(fit(&duplicate).is_err());
+    assert!(fit(&duplicate, &vec![1.0; duplicate.len()]).is_err());
 }
 
 #[test]
@@ -105,7 +105,7 @@ fn dynamic_program_finds_brute_force_kemeny_minimum() {
         &["b", "c", "a", "d"],
         &["c", "a", "d", "b"],
     ]);
-    let actual = fit(&data).unwrap();
+    let actual = fit(&data, &vec![1.0; data.len()]).unwrap();
     let mut candidates = vec!["a", "b", "c", "d"]
         .into_iter()
         .map(str::to_string)
@@ -115,7 +115,7 @@ fn dynamic_program_finds_brute_force_kemeny_minimum() {
     let minimum = all_centers
         .iter()
         .map(|center| total_distance(&data, center))
-        .min()
+        .min_by(|a, b| a.partial_cmp(b).unwrap())
         .unwrap();
     assert_eq!(actual.distance, minimum);
     assert_eq!(total_distance(&data, &actual.center), minimum);
@@ -124,8 +124,8 @@ fn dynamic_program_finds_brute_force_kemeny_minimum() {
 #[test]
 fn accepts_multiple_optimal_centers() {
     let data = rankings(&[&["a", "b"], &["b", "a"]]);
-    let actual = fit(&data).unwrap();
-    assert_eq!(actual.distance, 1);
+    let actual = fit(&data, &vec![1.0; data.len()]).unwrap();
+    assert_eq!(actual.distance, 1 as f64);
     assert!(
         actual.center == rankings(&[&["a", "b"]])[0]
             || actual.center == rankings(&[&["b", "a"]])[0]
@@ -154,8 +154,8 @@ fn rejects_invalid_phi() {
 fn fit_is_invariant_to_input_order() {
     let first = rankings(&[&["a", "b", "c"], &["b", "a", "c"], &["a", "c", "b"]]);
     let second = rankings(&[&["a", "c", "b"], &["a", "b", "c"], &["b", "a", "c"]]);
-    let first_fit = fit(&first).unwrap();
-    let second_fit = fit(&second).unwrap();
+    let first_fit = fit(&first, &vec![1.0; first.len()]).unwrap();
+    let second_fit = fit(&second, &vec![1.0; second.len()]).unwrap();
     assert_eq!(first_fit.center, second_fit.center);
     assert_eq!(first_fit.distance, second_fit.distance);
     assert!((first_fit.phi - second_fit.phi).abs() < 1e-12);
@@ -175,15 +175,15 @@ fn recovers_known_phi_from_exact_mallows_frequencies() {
             data.push(ranking.clone());
         }
     }
-    let actual = fit(&data).unwrap();
+    let actual = fit(&data, &vec![1.0; data.len()]).unwrap();
     assert_eq!(actual.center, center);
     assert!((actual.phi - 0.5).abs() < 1e-12);
 }
 
 #[test]
 fn rejects_empty_rankings() {
-    assert!(fit(&[]).is_err());
-    assert!(fit(&[vec![]]).is_err());
+    assert!(fit(&[] as &[Vec<String>], &[] as &[f64]).is_err());
+    assert!(fit(&[Vec::<String>::new()], &[1.0f64]).is_err());
 }
 
 #[test]
@@ -211,9 +211,9 @@ fn fit_supports_more_than_exact_item_limit() {
     let items: Vec<String> = (0..21).map(|index| format!("i{index:02}")).collect();
     let data = vec![items.clone(); 3];
 
-    let fit = fit(&data).unwrap();
+    let fit = fit(&data, &vec![1.0; data.len()]).unwrap();
     assert_eq!(fit.center, items);
-    assert_eq!(fit.distance, 0);
+    assert_eq!(fit.distance, 0 as f64);
     assert_eq!(fit.phi, 0.0);
     let probabilities = log_prob(&data, &fit.center, fit.phi).unwrap();
     assert!(probabilities.iter().all(|value| *value == 0.0));
@@ -222,10 +222,10 @@ fn fit_supports_more_than_exact_item_limit() {
 #[test]
 fn small_rankings_recover_consensus() {
     let data = rankings(&[&["a", "b", "c"], &["a", "b", "c"], &["b", "a", "c"]]);
-    let fit = fit(&data).unwrap();
+    let fit = fit(&data, &vec![1.0; data.len()]).unwrap();
 
     assert_eq!(fit.center, vec!["a", "b", "c"]);
-    assert_eq!(fit.distance, 1);
+    assert_eq!(fit.distance, 1 as f64);
 }
 
 #[test]
@@ -238,9 +238,9 @@ fn approximate_fit_reduces_kendall_distance_without_subset_dp() {
         data.push(ranking);
     }
 
-    let fit = fit(&data).unwrap();
+    let fit = fit(&data, &vec![1.0; data.len()]).unwrap();
     assert_eq!(fit.center.len(), items.len());
-    assert!(fit.distance > 0);
+    assert!(fit.distance > 0.0);
     assert!((0.0..=1.0).contains(&fit.phi));
 }
 
@@ -257,7 +257,7 @@ fn approximate_fit_recovers_center_from_perturbed_rankings() {
         })
         .collect();
 
-    let fit = fit(&data).unwrap();
+    let fit = fit(&data, &vec![1.0; data.len()]).unwrap();
     assert_eq!(fit.center, center);
 }
 

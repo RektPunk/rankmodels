@@ -2,7 +2,9 @@ use std::collections::HashMap;
 
 use crate::constants::{BISECTION_STEPS, MIN_ITEMS, MIN_ITEMS_ERROR, PHI_RANGE};
 use crate::mallows::model::fit as fit_mallows;
-use crate::ranking::{encode_against, encode_rankings, index_items, pairwise_wins};
+use crate::ranking::{
+    encode_against, encode_rankings, index_items, pairwise_wins, validate_weights,
+};
 
 const MAX_REFINEMENT_ROUNDS: usize = 64;
 const SEARCH_BISECTION_STEPS: usize = 24;
@@ -16,23 +18,25 @@ pub struct GeneralizedMallowsFit {
     pub log_likelihood: f64,
 }
 
-pub fn fit(rankings: &[Vec<String>]) -> Result<GeneralizedMallowsFit, String> {
+pub fn fit(rankings: &[Vec<String>], weights: &[f64]) -> Result<GeneralizedMallowsFit, String> {
     let (items, encoded) = encode_rankings(rankings)?;
-    let wins = pairwise_wins(&encoded, items.len());
-    let initial = fit_mallows(rankings)?;
+    validate_weights(weights, encoded.len())?;
+    let wins = pairwise_wins(&encoded, items.len(), weights);
+    let initial = fit_mallows(rankings, weights)?;
     let index = index_items(&items)?;
     let initial_center: Vec<usize> = initial
         .center
         .iter()
         .map(|item| index[item.as_str()])
         .collect();
-    let (center_indices, phi) = refine_center(&wins, encoded.len(), &initial_center);
+    let total_weight: f64 = weights.iter().sum();
+    let (center_indices, phi) = refine_center(&wins, total_weight, &initial_center);
     let center = center_indices
         .iter()
         .map(|&position| items[position].clone())
         .collect();
     let counts = counts_from_wins(&wins, &center_indices);
-    let log_likelihood = log_likelihood_from_counts(&counts, &phi, encoded.len());
+    let log_likelihood = log_likelihood_from_counts(&counts, &phi, total_weight);
     Ok(GeneralizedMallowsFit {
         center,
         phi,
@@ -145,11 +149,11 @@ fn estimate_phi_with_steps(mean: f64, max: usize, steps: usize) -> f64 {
 /// Uniform data has near-balanced pairwise wins, where the Kemeny center is
 /// not identified and hill climbing only adds cost. Structured data separates
 /// clearly: observed imbalances exceed 0.7 while uniform noise stays below 0.22.
-fn has_pairwise_signal(wins: &[Vec<u64>], n_rankings: usize) -> bool {
-    let threshold = MIN_PAIRWISE_IMBALANCE * n_rankings as f64;
+fn has_pairwise_signal(wins: &[Vec<f64>], total_weight: f64) -> bool {
+    let threshold = MIN_PAIRWISE_IMBALANCE * total_weight;
     for (first, row) in wins.iter().enumerate() {
         for (second, &wins_first) in row.iter().enumerate().skip(first + 1) {
-            if wins_first.abs_diff(wins[second][first]) as f64 > threshold {
+            if (wins_first - wins[second][first]).abs() > threshold {
                 return true;
             }
         }
@@ -157,7 +161,7 @@ fn has_pairwise_signal(wins: &[Vec<u64>], n_rankings: usize) -> bool {
     false
 }
 
-fn counts_from_wins(wins: &[Vec<u64>], center: &[usize]) -> Vec<f64> {
+fn counts_from_wins(wins: &[Vec<f64>], center: &[usize]) -> Vec<f64> {
     let n = center.len();
     let mut counts = vec![0.0; n.saturating_sub(1)];
     for stage in 0..n.saturating_sub(1) {
@@ -165,14 +169,14 @@ fn counts_from_wins(wins: &[Vec<u64>], center: &[usize]) -> Vec<f64> {
         counts[stage] = center[stage + 1..]
             .iter()
             .map(|&later| wins[later][item])
-            .sum::<u64>() as f64;
+            .sum::<f64>();
     }
     counts
 }
 
-fn phi_from_counts(counts: &[f64], n_rankings: usize) -> Vec<f64> {
+fn phi_from_counts(counts: &[f64], total_weight: f64) -> Vec<f64> {
     let n = counts.len() + 1;
-    let total = n_rankings as f64;
+    let total = total_weight.max(f64::MIN_POSITIVE);
     counts
         .iter()
         .enumerate()
@@ -194,15 +198,15 @@ fn contributions_from_counts(counts: &[f64], phi: &[f64], n: usize, total: f64) 
         .collect()
 }
 
-fn log_likelihood_from_counts(counts: &[f64], phi: &[f64], n_rankings: usize) -> f64 {
-    contributions_from_counts(counts, phi, counts.len() + 1, n_rankings as f64)
+fn log_likelihood_from_counts(counts: &[f64], phi: &[f64], total_weight: f64) -> f64 {
+    contributions_from_counts(counts, phi, counts.len() + 1, total_weight)
         .into_iter()
         .sum()
 }
 
-fn prefix_wins(wins: &[Vec<u64>], order: &[usize]) -> Vec<Vec<u64>> {
+fn prefix_wins(wins: &[Vec<f64>], order: &[usize]) -> Vec<Vec<f64>> {
     let n = order.len();
-    let mut before = vec![vec![0; n]; n + 1];
+    let mut before = vec![vec![0.0_f64; n]; n + 1];
     for position in 0..n {
         for item in 0..n {
             before[position + 1][item] = before[position][item] + wins[order[position]][item];
@@ -220,8 +224,8 @@ fn apply_move(order: &[usize], from: usize, to: usize) -> Vec<usize> {
 
 struct MoveScorer<'a> {
     order: &'a [usize],
-    wins: &'a [Vec<u64>],
-    before: &'a [Vec<u64>],
+    wins: &'a [Vec<f64>],
+    before: &'a [Vec<f64>],
     counts: &'a [f64],
     contributions: &'a [f64],
     total: f64,
@@ -245,20 +249,20 @@ impl MoveScorer<'_> {
                 } else {
                     0.0
                 };
-                let count = previous + self.wins[item][order[stage + 1]] as f64;
+                let count = previous + self.wins[item][order[stage + 1]];
                 delta += self.stage_value(stage, count, n) - self.contributions[stage];
             }
             if to < self.counts.len() {
-                let count = (self.before[n][item] - self.before[to + 1][item]) as f64;
+                let count = self.before[n][item] - self.before[to + 1][item];
                 delta += self.stage_value(to, count, n) - self.contributions[to];
             }
         } else {
-            let count = (self.before[from][item] - self.before[to][item] + self.before[n][item]
-                - self.before[from + 1][item]) as f64;
+            let count = self.before[from][item] - self.before[to][item] + self.before[n][item]
+                - self.before[from + 1][item];
             delta += self.stage_value(to, count, n) - self.contributions[to];
             let last_stage = from.min(n - 2);
             for stage in (to + 1)..=last_stage {
-                let count = self.counts[stage - 1] - self.wins[item][order[stage - 1]] as f64;
+                let count = self.counts[stage - 1] - self.wins[item][order[stage - 1]];
                 delta += self.stage_value(stage, count, n) - self.contributions[stage];
             }
         }
@@ -301,16 +305,16 @@ impl StageCache {
 }
 
 fn refine_center(
-    wins: &[Vec<u64>],
-    n_rankings: usize,
+    wins: &[Vec<f64>],
+    total_weight: f64,
     initial: &[usize],
 ) -> (Vec<usize>, Vec<f64>) {
     let n = initial.len();
-    let total = n_rankings as f64;
+    let total = total_weight;
     let mut center = initial.to_vec();
     let mut counts = counts_from_wins(wins, &center);
-    let mut phi = phi_from_counts(&counts, n_rankings);
-    if n <= 2 || !has_pairwise_signal(wins, n_rankings) {
+    let mut phi = phi_from_counts(&counts, total_weight);
+    if n <= 2 || !has_pairwise_signal(wins, total_weight) {
         return (center, phi);
     }
     let mut contributions = contributions_from_counts(&counts, &phi, n, total);
@@ -346,7 +350,7 @@ fn refine_center(
         };
         center = apply_move(&center, from, to);
         counts = counts_from_wins(wins, &center);
-        phi = phi_from_counts(&counts, n_rankings);
+        phi = phi_from_counts(&counts, total_weight);
         contributions = contributions_from_counts(&counts, &phi, n, total);
     }
     (center, phi)

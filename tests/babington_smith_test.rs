@@ -19,7 +19,7 @@ fn rankings() -> Vec<Vec<String>> {
 #[test]
 fn fit_recovers_pairwise_probabilities() {
     let rows = rankings();
-    let model = fit(&rows).unwrap();
+    let model = fit(&rows, &vec![1.0; rows.len()]).unwrap();
 
     assert_eq!(model.items, vec!["a", "b", "c"]);
     assert!(model.probabilities[0][1] > 0.5);
@@ -30,7 +30,7 @@ fn fit_recovers_pairwise_probabilities() {
 #[test]
 fn log_prob_matches_pairwise_product() {
     let rows = rankings();
-    let model = fit(&rows).unwrap();
+    let model = fit(&rows, &vec![1.0; rows.len()]).unwrap();
     let terms = log_prob(&rows, &model.items, &model.probabilities).unwrap();
 
     let expected =
@@ -42,10 +42,10 @@ fn log_prob_matches_pairwise_product() {
 
 #[test]
 fn rejects_invalid_rankings() {
-    assert!(fit(&[]).is_err());
-    assert!(fit(&[vec!["a".to_string()]]).is_err());
+    assert!(fit(&[] as &[Vec<String>], &[] as &[f64]).is_err());
+    assert!(fit(&[vec!["a".to_string()]], &[1.0f64]).is_err());
     let rows = rankings();
-    let model = fit(&rows).unwrap();
+    let model = fit(&rows, &vec![1.0; rows.len()]).unwrap();
     let other = vec![vec!["a".to_string()], vec!["z".to_string()]];
     let err = log_prob(&other, &model.items, &model.probabilities).unwrap_err();
     assert!(err.contains("unknown item"));
@@ -59,7 +59,7 @@ fn partial_rankings_union_items_and_sum_to_log_likelihood() {
         vec!["b".to_string()],
         vec!["b".to_string(), "c".to_string()],
     ];
-    let model = fit(&rows).unwrap();
+    let model = fit(&rows, &vec![1.0; rows.len()]).unwrap();
 
     assert_eq!(model.items, ["a", "b", "c"]);
     let terms = log_prob(&rows, &model.items, &model.probabilities).unwrap();
@@ -80,7 +80,11 @@ fn log_prob_rejects_mismatched_items_and_probabilities() {
 
 #[test]
 fn exact_sampling_is_reproducible_and_complete() {
-    let model = fit(&rankings()).unwrap();
+    let model = {
+        let __r = rankings();
+        fit(&__r, &vec![1.0f64; __r.len()])
+    }
+    .unwrap();
     let first = sample(&model.probabilities, &model.items, 5, 42).unwrap();
     assert_eq!(
         first,
@@ -107,7 +111,7 @@ fn large_item_set_uses_mcmc_sampling() {
             }
         })
         .collect();
-    let model = fit(&rows).unwrap();
+    let model = fit(&rows, &vec![1.0; rows.len()]).unwrap();
 
     let first = sample(&model.probabilities, &model.items, 3, 11).unwrap();
     assert_eq!(
@@ -126,7 +130,7 @@ fn fit_recovers_pairwise_probabilities_with_smoothing() {
     let rows: Vec<Vec<String>> = (0..10)
         .map(|_| vec!["a".to_string(), "b".to_string()])
         .collect();
-    let model = fit(&rows).unwrap();
+    let model = fit(&rows, &vec![1.0; rows.len()]).unwrap();
     assert!((model.probabilities[0][1] - 10.5 / 11.0).abs() < 1e-10);
     assert!((model.probabilities[1][0] - 0.5 / 11.0).abs() < 1e-10);
 }
@@ -134,7 +138,7 @@ fn fit_recovers_pairwise_probabilities_with_smoothing() {
 #[test]
 fn log_prob_matches_pairwise_product_for_one_ranking() {
     let rows = vec![vec!["a".to_string(), "b".to_string(), "c".to_string()]];
-    let model = fit(&rows).unwrap();
+    let model = fit(&rows, &vec![1.0; rows.len()]).unwrap();
     let terms = log_prob(&rows, &model.items, &model.probabilities).unwrap();
     let expected =
         (model.probabilities[0][1] * model.probabilities[0][2] * model.probabilities[1][2]).ln();

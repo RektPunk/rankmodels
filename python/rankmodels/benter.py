@@ -17,6 +17,7 @@ from .utils import (
     mean_log_prob,
     pair_columns,
     pair_rows,
+    prior_weights,
     ranking_rows,
     sample_args,
 )
@@ -54,10 +55,17 @@ class Benter(Model):
         self._coefficients = []
         self._positions = {}
 
-    def fit(self, rankings: Sequence[Sequence[str]]) -> Self:
+    def fit(
+        self,
+        rankings: Sequence[Sequence[str]],
+        weights: Sequence[float] | None = None,
+    ) -> Self:
         """Estimate item strengths and rank-stage damping from rankings."""
         rows = ranking_rows(rankings)
-        result = benter_fit(rows, tol=self._tol, max_iter=self._max_iter)
+        observation_weights = prior_weights(weights, len(rows))
+        result = benter_fit(
+            rows, observation_weights, tol=self._tol, max_iter=self._max_iter
+        )
 
         self.items = [str(item) for item in result.items]
         self.coefficients = {

@@ -39,7 +39,7 @@ fn permutations(values: &mut [String], next: usize, output: &mut Vec<Vec<String>
 #[test]
 fn fit_recovers_ability_order() {
     let data = rankings();
-    let fitted = fit(&data, 1e-10, 100).unwrap();
+    let fitted = fit(&data, &vec![1.0; data.len()], 1e-10, 100).unwrap();
 
     assert_eq!(fitted.items, vec!["a", "b", "c"]);
     assert_eq!(fitted.coef_names, vec!["a", "b"]);
@@ -89,7 +89,7 @@ fn all_ones_damping_matches_plackett_luce() {
 #[test]
 fn log_prob_sums_to_log_likelihood() {
     let data = rankings();
-    let fitted = fit(&data, 1e-10, 100).unwrap();
+    let fitted = fit(&data, &vec![1.0; data.len()], 1e-10, 100).unwrap();
     let total: f64 = log_prob(&data, &fitted.coefficients, &fitted.items, &fitted.damping)
         .unwrap()
         .iter()
@@ -123,7 +123,7 @@ fn normalizer_sums_to_one() {
 #[test]
 fn partial_rankings_are_supported() {
     let data = rows(&[&["a"], &["a"], &["a"], &["b"], &["a", "c"], &["a", "c"]]);
-    let fitted = fit(&data, 1e-10, 100).unwrap();
+    let fitted = fit(&data, &vec![1.0; data.len()], 1e-10, 100).unwrap();
 
     assert_eq!(fitted.items, vec!["a", "b", "c"]);
     assert!(fitted.damping.iter().all(|value| *value <= 1.0));
@@ -140,7 +140,7 @@ fn partial_rankings_are_supported() {
 #[test]
 fn predict_pairwise_probability() {
     let data = rankings();
-    let fitted = fit(&data, 1e-10, 100).unwrap();
+    let fitted = fit(&data, &vec![1.0; data.len()], 1e-10, 100).unwrap();
 
     let probabilities = pairwise_probability(&fitted.coefficients, &[0, 2], &[1, 0]).unwrap();
     assert!(probabilities[0] > 0.5);
@@ -213,7 +213,7 @@ fn fit_recovers_damping_from_sampled_data() {
     let coefficients = vec![1.2, 0.4, -0.5];
     let damping = vec![1.0, 0.5, 0.3];
     let data = sample(&coefficients, &items, &damping, 6000, 27).unwrap();
-    let fitted = fit(&data, 1e-10, 100).unwrap();
+    let fitted = fit(&data, &vec![1.0; data.len()], 1e-10, 100).unwrap();
 
     assert_eq!(fitted.damping[0], 1.0);
     assert!((fitted.damping[1] - 0.5).abs() < 0.15);
@@ -226,11 +226,17 @@ fn validation_errors() {
     let coefficients = vec![1.0, -0.5];
     let damping = vec![1.0, 0.5];
 
-    assert!(fit(&[], 1e-10, 100).is_err());
-    assert!(fit(&[vec![]], 1e-10, 100).is_err());
-    assert!(fit(&rows(&[&["a", "a"]]), 1e-10, 100).is_err());
-    assert!(fit(&rankings(), 0.0, 100).is_err());
-    assert!(fit(&rankings(), 1e-10, 0).is_err());
+    assert!(fit(&[], &[], 1e-10, 100).is_err());
+    assert!(fit(&[vec![]], &[1.0], 1e-10, 100).is_err());
+    assert!(
+        {
+            let r = rows(&[&["a", "a"]]);
+            fit(&r, &vec![1.0; r.len()], 1e-10, 100)
+        }
+        .is_err()
+    );
+    assert!(fit(&rankings(), &vec![1.0; rankings().len()], 0.0, 100).is_err());
+    assert!(fit(&rankings(), &vec![1.0; rankings().len()], 1e-10, 0).is_err());
 
     assert!(log_prob(&rows(&[&["a", "z"]]), &coefficients, &items, &damping).is_err());
     assert!(log_prob(&rankings(), &[1.0], &items, &damping).is_err());

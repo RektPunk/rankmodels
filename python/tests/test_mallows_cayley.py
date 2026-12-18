@@ -187,3 +187,21 @@ def test_sample_rejects_boolean_arguments():
         model.sample(cast(int, True))
     with pytest.raises(TypeError, match="seed"):
         model.sample(1, seed=cast(int, False))
+
+
+def test_fit_weights_integer_expansion_matches_repeated_rows():
+    expanded = [["A", "B", "C", "D"]] * 3 + [["D", "C", "B", "A"]]
+    compact = [["A", "B", "C", "D"], ["D", "C", "B", "A"]]
+
+    m_expanded = MallowsCayley().fit(expanded)
+    m_weighted = MallowsCayley().fit(compact, weights=[3.0, 1.0])
+    m_none = MallowsCayley().fit(expanded, weights=None)
+
+    assert m_weighted.center == m_expanded.center
+    assert m_weighted.phi == pytest.approx(m_expanded.phi)
+    assert m_weighted.distance == pytest.approx(m_expanded.distance)
+    assert m_weighted.log_likelihood == pytest.approx(m_expanded.log_likelihood)
+    assert m_none.center == m_expanded.center
+    assert m_none.phi == pytest.approx(m_expanded.phi)
+    assert m_none.distance == pytest.approx(m_expanded.distance)
+    assert m_none.log_likelihood == pytest.approx(m_expanded.log_likelihood)

@@ -231,3 +231,19 @@ def test_non_string_items_are_coerced():
 def test_log_prob_rejects_invalid_stage_parameters(phi):
     with pytest.raises(ValueError, match="phi"):
         generalized_mallows_log_prob([["a", "b"]], ["a", "b"], phi)
+
+
+def test_fit_weights_integer_expansion_matches_repeated_rows():
+    expanded = [["A", "B", "C", "D"]] * 3 + [["D", "C", "B", "A"]]
+    compact = [["A", "B", "C", "D"], ["D", "C", "B", "A"]]
+
+    m_expanded = GeneralizedMallows().fit(expanded)
+    m_weighted = GeneralizedMallows().fit(compact, weights=[3.0, 1.0])
+    m_none = GeneralizedMallows().fit(expanded, weights=None)
+
+    assert m_weighted.center == m_expanded.center
+    assert np.allclose(m_weighted.phi, m_expanded.phi)
+    assert m_weighted.log_likelihood == pytest.approx(m_expanded.log_likelihood)
+    assert m_none.center == m_expanded.center
+    assert np.allclose(m_none.phi, m_expanded.phi)
+    assert m_none.log_likelihood == pytest.approx(m_expanded.log_likelihood)

@@ -122,3 +122,25 @@ def test_non_string_items_are_coerced():
     assert model.items == ["1", "2"]
     assert set(model.coefficients) <= {"1"}
     assert model.predict([(1, 2)]).shape == (1,)  # type: ignore[arg-type]
+
+
+def test_fit_weights_integer_expansion_matches_repeated_rows():
+    expanded = [["A", "B", "C", "D"]] * 3 + [["D", "C", "B", "A"]]
+    compact = [["A", "B", "C", "D"], ["D", "C", "B", "A"]]
+
+    m_expanded = PlackettLuce().fit(expanded)
+    m_weighted = PlackettLuce().fit(compact, weights=[3.0, 1.0])
+    m_none = PlackettLuce().fit(expanded, weights=None)
+
+    assert m_weighted.items == m_expanded.items
+    names = list(m_expanded.coefficients.keys())
+    assert np.allclose(
+        [m_weighted.coefficients[n] for n in names],
+        [m_expanded.coefficients[n] for n in names],
+    )
+    assert np.allclose(
+        [m_none.coefficients[n] for n in names],
+        [m_expanded.coefficients[n] for n in names],
+    )
+    assert m_weighted.log_likelihood == pytest.approx(m_expanded.log_likelihood)
+    assert m_none.log_likelihood == pytest.approx(m_expanded.log_likelihood)

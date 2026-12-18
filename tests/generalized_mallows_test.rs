@@ -22,7 +22,7 @@ fn perms(values: &mut [String], at: usize, out: &mut Vec<Vec<String>>) {
 #[test]
 fn perfect_consensus_fits_zero_at_every_stage() {
     let data = rankings(&[&["a", "b", "c"], &["a", "b", "c"]]);
-    let fitted = fit(&data).unwrap();
+    let fitted = fit(&data, &vec![1.0; data.len()]).unwrap();
 
     assert_eq!(fitted.center, ["a", "b", "c"]);
     assert_eq!(fitted.phi, [0.0, 0.0]);
@@ -38,7 +38,7 @@ fn uniform_rankings_fit_uniform_stage_parameters() {
     let center = ["a", "b", "c"].map(str::to_string);
     let mut all = Vec::new();
     perms(&mut center.clone(), 0, &mut all);
-    let fitted = fit(&all).unwrap();
+    let fitted = fit(&all, &vec![1.0; all.len()]).unwrap();
 
     assert_eq!(fitted.phi, [1.0, 1.0]);
     assert!((fitted.log_likelihood + 6.0 * 6.0_f64.ln()).abs() < 1e-12);
@@ -77,7 +77,7 @@ fn fit_recovers_known_heterogeneous_stage_parameters() {
         })
         .collect();
 
-    let fitted = fit(&data).unwrap();
+    let fitted = fit(&data, &vec![1.0; data.len()]).unwrap();
     assert_eq!(fitted.center, center);
     for (actual, expected) in fitted.phi.iter().zip(truth) {
         assert!((actual - expected).abs() < 1e-12);
@@ -88,18 +88,36 @@ fn fit_recovers_known_heterogeneous_stage_parameters() {
 fn fit_refines_center_for_stage_weighted_data() {
     let center = ["item001", "item002", "item000"].map(str::to_string);
     let data = sample(&center, &[0.85, 0.15], 2000, 1603).unwrap();
-    let fitted = fit(&data).unwrap();
+    let fitted = fit(&data, &vec![1.0; data.len()]).unwrap();
 
     assert_eq!(fitted.center, center);
 }
 
 #[test]
 fn fit_rejects_empty_incomplete_and_duplicate_rankings() {
-    assert!(fit(&[]).is_err());
-    assert!(fit(&[vec![]]).is_err());
-    assert!(fit(&rankings(&[&["a", "a"]])).is_err());
-    assert!(fit(&rankings(&[&["a", "b"], &["a", "c"]])).is_err());
-    assert!(fit(&rankings(&[&["a", "b"], &["a"]])).is_err());
+    assert!(fit(&[] as &[Vec<String>], &[] as &[f64]).is_err());
+    assert!(fit(&[Vec::<String>::new()], &[1.0f64]).is_err());
+    assert!(
+        {
+            let __r = rankings(&[&["a", "a"]]);
+            fit(&__r, &vec![1.0f64; __r.len()])
+        }
+        .is_err()
+    );
+    assert!(
+        {
+            let __r = rankings(&[&["a", "b"], &["a", "c"]]);
+            fit(&__r, &vec![1.0f64; __r.len()])
+        }
+        .is_err()
+    );
+    assert!(
+        {
+            let __r = rankings(&[&["a", "b"], &["a"]]);
+            fit(&__r, &vec![1.0f64; __r.len()])
+        }
+        .is_err()
+    );
 }
 
 #[test]
@@ -117,8 +135,8 @@ fn log_prob_rejects_invalid_centers_and_stage_parameters() {
 fn fit_is_invariant_to_input_order() {
     let first = rankings(&[&["a", "b", "c"], &["b", "a", "c"], &["a", "c", "b"]]);
     let second = rankings(&[&["a", "c", "b"], &["a", "b", "c"], &["b", "a", "c"]]);
-    let first_fit = fit(&first).unwrap();
-    let second_fit = fit(&second).unwrap();
+    let first_fit = fit(&first, &vec![1.0; first.len()]).unwrap();
+    let second_fit = fit(&second, &vec![1.0; second.len()]).unwrap();
 
     assert_eq!(first_fit.center, second_fit.center);
     assert_eq!(first_fit.phi, second_fit.phi);
@@ -128,7 +146,7 @@ fn fit_is_invariant_to_input_order() {
 #[test]
 fn fit_log_likelihood_uses_center_relative_order() {
     let data = rankings(&[&["c", "a", "b"], &["c", "a", "b"]]);
-    let fitted = fit(&data).unwrap();
+    let fitted = fit(&data, &vec![1.0; data.len()]).unwrap();
 
     assert_eq!(fitted.center, ["c", "a", "b"]);
     assert_eq!(fitted.phi, [0.0, 0.0]);
@@ -138,7 +156,7 @@ fn fit_log_likelihood_uses_center_relative_order() {
 #[test]
 fn fit_log_likelihood_matches_log_prob_for_non_sorted_center() {
     let data = rankings(&[&["c", "a", "b"], &["c", "b", "a"], &["a", "c", "b"]]);
-    let fitted = fit(&data).unwrap();
+    let fitted = fit(&data, &vec![1.0; data.len()]).unwrap();
     let expected: f64 = log_prob(&data, &fitted.center, &fitted.phi)
         .unwrap()
         .iter()
@@ -174,7 +192,7 @@ fn fit_is_finite_for_near_perfect_data_with_many_items() {
     let mut data = vec![center; 999];
     data.push(swapped);
 
-    let fitted = fit(&data).unwrap();
+    let fitted = fit(&data, &vec![1.0; data.len()]).unwrap();
     let recomputed: f64 = log_prob(&data, &fitted.center, &fitted.phi)
         .unwrap()
         .iter()
@@ -188,7 +206,8 @@ fn fit_is_finite_for_near_perfect_data_with_many_items() {
 #[test]
 fn fit_supports_more_than_exact_center_limit() {
     let center: Vec<String> = (0..21).map(|index| format!("i{index:02}")).collect();
-    let fitted = fit(&vec![center.clone(); 3]).unwrap();
+    let data = vec![center.clone(); 3];
+    let fitted = fit(&data, &vec![1.0; data.len()]).unwrap();
 
     assert_eq!(fitted.center, center);
     assert_eq!(fitted.phi, vec![0.0; 20]);
@@ -252,7 +271,7 @@ fn fit_estimates_different_stage_dispersion_from_generated_data() {
     let center = ["a", "b", "c", "d"].map(str::to_string);
     let truth = [0.15, 0.4, 0.85];
     let data = sample(&center, &truth, 40_000, 77).unwrap();
-    let fitted = fit(&data).unwrap();
+    let fitted = fit(&data, &vec![1.0; data.len()]).unwrap();
     assert_eq!(fitted.center, center);
     for (estimate, target) in fitted.phi.iter().zip(truth) {
         assert!(

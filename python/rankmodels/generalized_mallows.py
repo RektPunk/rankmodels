@@ -11,7 +11,7 @@ from .rankmodels import (
     generalized_mallows_log_prob,
     generalized_mallows_sample,
 )
-from .utils import mean_log_prob, ranking_rows, sample_args
+from .utils import mean_log_prob, prior_weights, ranking_rows, sample_args
 
 
 class GeneralizedMallows(Model):
@@ -23,9 +23,14 @@ class GeneralizedMallows(Model):
         self.center = []
         self.phi = []
 
-    def fit(self, rankings: Sequence[Sequence[str]]) -> Self:
+    def fit(
+        self,
+        rankings: Sequence[Sequence[str]],
+        weights: Sequence[float] | None = None,
+    ) -> Self:
         rows = ranking_rows(rankings)
-        result = generalized_mallows_fit(rows)
+        observation_weights = prior_weights(weights, len(rows))
+        result = generalized_mallows_fit(rows, observation_weights)
         self.center = list(result.center)
         self.phi = list(result.phi)
         self.log_likelihood = float(result.log_likelihood)

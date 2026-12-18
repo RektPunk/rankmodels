@@ -35,14 +35,15 @@ impl From<PlackettLuceFit> for PyPlackettLuceFit {
 }
 
 #[pyfunction]
-#[pyo3(signature = (rankings, tol=1e-10, max_iter=100))]
+#[pyo3(signature = (rankings, weights, tol=1e-10, max_iter=100))]
 pub fn plackett_luce_fit(
     py: Python<'_>,
     rankings: Vec<Vec<String>>,
+    weights: Vec<f64>,
     tol: f64,
     max_iter: usize,
 ) -> PyResult<PyPlackettLuceFit> {
-    py.detach(move || fit(&rankings, tol, max_iter))
+    py.detach(move || fit(&rankings, &weights, tol, max_iter))
         .map(PyPlackettLuceFit::from)
         .map_err(PyValueError::new_err)
 }

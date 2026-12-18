@@ -32,8 +32,9 @@ impl From<BabingtonSmithFit> for PyBabingtonSmithFit {
 pub fn babington_smith_fit(
     py: Python<'_>,
     rankings: Vec<Vec<String>>,
+    weights: Vec<f64>,
 ) -> PyResult<PyBabingtonSmithFit> {
-    py.detach(move || fit(&rankings))
+    py.detach(move || fit(&rankings, &weights))
         .map(PyBabingtonSmithFit::from)
         .map_err(PyValueError::new_err)
 }

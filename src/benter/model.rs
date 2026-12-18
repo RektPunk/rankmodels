@@ -3,7 +3,9 @@ use crate::constants::{
 };
 use crate::linalg::solve;
 use crate::numeric::{logistic, standard_errors};
-use crate::ranking::{encode_partial_against, encode_partial_rankings, validate_unique};
+use crate::ranking::{
+    encode_partial_against, encode_partial_rankings, validate_unique, validate_weights,
+};
 
 const COEFFICIENT_LENGTH: &str = "coefficients must match items minus one baseline";
 const DAMPING_LENGTH: &str = "damping must match items minus one baseline";
@@ -84,7 +86,13 @@ fn clamped_beta(beta: &[f64], n_items: usize) -> Vec<f64> {
     out
 }
 
-fn accumulate(encoded: &[Vec<usize>], beta: &[f64], damping: &[f64], p: usize) -> Accumulation {
+fn accumulate(
+    encoded: &[Vec<usize>],
+    sample_weights: &[f64],
+    beta: &[f64],
+    damping: &[f64],
+    p: usize,
+) -> Accumulation {
     let n_items = p + 1;
     let beta = clamped_beta(beta, n_items);
     let mut beta_gradient = vec![0.0; p];
@@ -94,7 +102,7 @@ fn accumulate(encoded: &[Vec<usize>], beta: &[f64], damping: &[f64], p: usize) -
     let mut available = vec![false; n_items];
     let mut probabilities = vec![0.0; n_items];
 
-    for ranking in encoded {
+    for (ranking, &sample_weight) in encoded.iter().zip(sample_weights) {
         available.fill(true);
         for (stage, &winner) in ranking.iter().enumerate() {
             if stage > 0 {
@@ -105,19 +113,19 @@ fn accumulate(encoded: &[Vec<usize>], beta: &[f64], damping: &[f64], p: usize) -
 
             for (item, &probability) in probabilities.iter().take(p).enumerate() {
                 let target = if winner == item { 1.0 } else { 0.0 };
-                beta_gradient[item] += alpha * (target - probability);
+                beta_gradient[item] += sample_weight * alpha * (target - probability);
             }
 
             for first in 0..p {
                 let first_probability = probabilities[first];
                 let diagonal = alpha * alpha * first_probability * (1.0 - first_probability);
-                beta_information[first][first] += diagonal;
+                beta_information[first][first] += sample_weight * diagonal;
                 for (second, &second_probability) in
                     probabilities.iter().enumerate().take(p).skip(first + 1)
                 {
                     let cross = alpha * alpha * first_probability * second_probability;
-                    beta_information[first][second] -= cross;
-                    beta_information[second][first] -= cross;
+                    beta_information[first][second] -= sample_weight * cross;
+                    beta_information[second][first] -= sample_weight * cross;
                 }
             }
 
@@ -126,10 +134,11 @@ fn accumulate(encoded: &[Vec<usize>], beta: &[f64], damping: &[f64], p: usize) -
                 for (item, &probability) in probabilities.iter().enumerate() {
                     mean += probability * beta[item];
                 }
-                damping_gradient[stage] += beta[winner] - mean;
+                damping_gradient[stage] += sample_weight * (beta[winner] - mean);
                 for (item, &probability) in probabilities.iter().enumerate() {
                     let difference = beta[item] - mean;
-                    damping_information[stage] += probability * difference * difference;
+                    damping_information[stage] +=
+                        sample_weight * probability * difference * difference;
                 }
             }
         }
@@ -143,15 +152,21 @@ fn accumulate(encoded: &[Vec<usize>], beta: &[f64], damping: &[f64], p: usize) -
     }
 }
 
-fn log_likelihood_encoded(encoded: &[Vec<usize>], beta: &[f64], damping: &[f64]) -> f64 {
+fn log_likelihood_encoded(
+    encoded: &[Vec<usize>],
+    sample_weights: &[f64],
+    beta: &[f64],
+    damping: &[f64],
+) -> f64 {
     let n_items = beta.len() + 1;
     let beta = clamped_beta(beta, n_items);
     let mut available = vec![false; n_items];
     let mut probabilities = vec![0.0; n_items];
     let mut total = 0.0;
 
-    for ranking in encoded {
+    for (ranking, &sample_weight) in encoded.iter().zip(sample_weights) {
         available.fill(true);
+        let mut value = 0.0;
         for (stage, &winner) in ranking.iter().enumerate() {
             if stage > 0 {
                 available[ranking[stage - 1]] = false;
@@ -159,14 +174,20 @@ fn log_likelihood_encoded(encoded: &[Vec<usize>], beta: &[f64], damping: &[f64])
             let alpha = damping_at(damping, stage);
             let log_denominator =
                 stage_probabilities_into(&beta, alpha, &available, &mut probabilities);
-            total += alpha * beta[winner] - log_denominator;
+            value += alpha * beta[winner] - log_denominator;
         }
+        total += sample_weight * value;
     }
 
     total
 }
 
-pub fn fit(rankings: &[Vec<String>], tol: f64, max_iter: usize) -> Result<BenterFit, String> {
+pub fn fit(
+    rankings: &[Vec<String>],
+    sample_weights: &[f64],
+    tol: f64,
+    max_iter: usize,
+) -> Result<BenterFit, String> {
     if !tol.is_finite() || tol <= 0.0 {
         return Err(TOL_ERROR.to_string());
     }
@@ -175,6 +196,7 @@ pub fn fit(rankings: &[Vec<String>], tol: f64, max_iter: usize) -> Result<Benter
     }
 
     let (items, encoded) = encode_partial_rankings(rankings)?;
+    validate_weights(sample_weights, encoded.len())?;
     let p = items.len() - 1;
     let mut beta = vec![0.0; p];
     let mut damping = vec![1.0; p];
@@ -187,7 +209,7 @@ pub fn fit(rankings: &[Vec<String>], tol: f64, max_iter: usize) -> Result<Benter
     };
 
     for _ in 0..max_iter {
-        let current = accumulate(&encoded, &beta, &damping, p);
+        let current = accumulate(&encoded, sample_weights, &beta, &damping, p);
         let step = solve(
             current.beta_information.clone(),
             &current.beta_gradient,
@@ -200,12 +222,12 @@ pub fn fit(rankings: &[Vec<String>], tol: f64, max_iter: usize) -> Result<Benter
             delta = delta.max((next - beta[item]).abs());
             beta[item] = next;
         }
-        for stage in 1..damping.len() {
+        for (stage, damping_value) in damping.iter_mut().enumerate().skip(1) {
             let step =
                 current.damping_gradient[stage] / (current.damping_information[stage] + RIDGE);
-            let next = (damping[stage] + step).clamp(MIN_DAMPING, 1.0);
-            delta = delta.max((next - damping[stage]).abs());
-            damping[stage] = next;
+            let next = (*damping_value + step).clamp(MIN_DAMPING, 1.0);
+            delta = delta.max((next - *damping_value).abs());
+            *damping_value = next;
         }
 
         last = current;
@@ -217,7 +239,7 @@ pub fn fit(rankings: &[Vec<String>], tol: f64, max_iter: usize) -> Result<Benter
 
     if !converged {
         // Refresh information at the final parameters for standard errors.
-        last = accumulate(&encoded, &beta, &damping, p);
+        last = accumulate(&encoded, sample_weights, &beta, &damping, p);
     }
 
     let std_errors = standard_errors(&last.beta_information, RIDGE);
@@ -228,7 +250,7 @@ pub fn fit(rankings: &[Vec<String>], tol: f64, max_iter: usize) -> Result<Benter
         }
     }
 
-    let log_likelihood = log_likelihood_encoded(&encoded, &beta, &damping);
+    let log_likelihood = log_likelihood_encoded(&encoded, sample_weights, &beta, &damping);
 
     Ok(BenterFit {
         coefficients: beta.clone(),

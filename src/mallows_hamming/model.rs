@@ -5,29 +5,31 @@ use crate::ranking::{encode_one, encode_rankings, index_items};
 pub struct MallowsHammingFit {
     pub center: Vec<String>,
     pub phi: f64,
-    pub distance: u64,
+    pub distance: f64,
     pub log_likelihood: f64,
 }
 
-pub fn fit(rankings: &[Vec<String>]) -> Result<MallowsHammingFit, String> {
+pub fn fit(rankings: &[Vec<String>], weights: &[f64]) -> Result<MallowsHammingFit, String> {
     let (items, encoded) = encode_rankings(rankings)?;
+    crate::ranking::validate_weights(weights, encoded.len())?;
     let n_items = items.len();
+    let total_weight: f64 = weights.iter().sum();
 
-    let frequencies = position_frequencies(&encoded, n_items);
+    let frequencies = position_frequencies(&encoded, weights, n_items);
     let center_indices = assignment_center(&frequencies);
-    let matches: u64 = center_indices
+    let matches: f64 = center_indices
         .iter()
         .enumerate()
         .map(|(position, &item)| frequencies[position][item])
         .sum();
-    let distance = (encoded.len() as u64).saturating_mul(n_items as u64) - matches;
+    let distance = total_weight * n_items as f64 - matches;
 
     let center = center_indices
         .into_iter()
         .map(|index| items[index].clone())
         .collect();
-    let phi = estimate_phi(distance as f64 / encoded.len() as f64, n_items);
-    let log_likelihood = log_likelihood(distance, encoded.len(), n_items, phi);
+    let phi = estimate_phi(distance / total_weight.max(f64::MIN_POSITIVE), n_items);
+    let log_likelihood = log_likelihood(distance, total_weight, n_items, phi);
 
     Ok(MallowsHammingFit {
         center,
@@ -74,11 +76,11 @@ fn hamming_distance(positions: &[usize]) -> u64 {
         .count() as u64
 }
 
-fn position_frequencies(encoded: &[Vec<usize>], n_items: usize) -> Vec<Vec<u64>> {
-    let mut frequencies = vec![vec![0_u64; n_items]; n_items];
-    for ranking in encoded {
+fn position_frequencies(encoded: &[Vec<usize>], weights: &[f64], n_items: usize) -> Vec<Vec<f64>> {
+    let mut frequencies = vec![vec![0.0_f64; n_items]; n_items];
+    for (ranking, &weight) in encoded.iter().zip(weights) {
         for (position, &item) in ranking.iter().enumerate() {
-            frequencies[position][item] += 1;
+            frequencies[position][item] += weight;
         }
     }
     frequencies
@@ -86,15 +88,18 @@ fn position_frequencies(encoded: &[Vec<usize>], n_items: usize) -> Vec<Vec<u64>>
 
 /// Maximum-weight assignment of items to center positions, solved as a
 /// minimum-cost assignment on `max_frequency - frequency`.
-fn assignment_center(frequencies: &[Vec<u64>]) -> Vec<usize> {
-    let max_frequency = frequencies.iter().flatten().copied().max().unwrap_or(0);
-
+fn assignment_center(frequencies: &[Vec<f64>]) -> Vec<usize> {
+    let max_frequency = frequencies
+        .iter()
+        .flatten()
+        .copied()
+        .fold(0.0_f64, f64::max);
     hungarian(frequencies, max_frequency)
 }
 
 /// O(n^3) Hungarian algorithm with potentials.
 /// Returns the row assigned to each column.
-fn hungarian(frequencies: &[Vec<u64>], max_frequency: u64) -> Vec<usize> {
+fn hungarian(frequencies: &[Vec<f64>], max_frequency: f64) -> Vec<usize> {
     let n_items = frequencies.len();
     let mut row_potential = vec![0_i64; n_items + 1];
     let mut column_potential = vec![0_i64; n_items + 1];
@@ -121,7 +126,9 @@ fn hungarian(frequencies: &[Vec<u64>], max_frequency: u64) -> Vec<usize> {
                     continue;
                 }
 
-                let cost = (max_frequency - frequencies[current_row - 1][candidate - 1]) as i64;
+                let cost = ((max_frequency - frequencies[current_row - 1][candidate - 1])
+                    * 1_000_000.0)
+                    .round() as i64;
 
                 let reduced = cost - row_potential[current_row] - column_potential[candidate];
 
@@ -198,15 +205,15 @@ fn expected_distance(phi: f64, n_items: usize) -> f64 {
     n_items as f64 * (1.0 - match_probability)
 }
 
-fn log_likelihood(distance: u64, n_rankings: usize, n_items: usize, phi: f64) -> f64 {
+fn log_likelihood(distance: f64, total_weight: f64, n_items: usize, phi: f64) -> f64 {
     if phi == 0.0 {
-        return if distance == 0 {
+        return if distance.abs() <= 1e-12 {
             0.0
         } else {
             f64::NEG_INFINITY
         };
     }
-    distance as f64 * phi.ln() - n_rankings as f64 * log_partition(phi, n_items)
+    distance * phi.ln() - total_weight * log_partition(phi, n_items)
 }
 
 /// `Z_n(phi) = n! phi^n sum_j ((1 - phi) / phi)^j / j!`.
@@ -262,9 +269,9 @@ mod tests {
         let costs = vec![vec![3, 0, 1], vec![2, 4, 0], vec![1, 2, 3]];
         let max_cost = 4;
 
-        let frequencies: Vec<Vec<u64>> = costs
+        let frequencies: Vec<Vec<f64>> = costs
             .iter()
-            .map(|row| row.iter().map(|&cost| (max_cost - cost) as u64).collect())
+            .map(|row| row.iter().map(|&cost| (max_cost - cost) as f64).collect())
             .collect();
 
         let assignment = assignment_center(&frequencies);

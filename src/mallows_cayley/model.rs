@@ -11,7 +11,7 @@ const RELOCATION_ITEM_LIMIT: usize = 10;
 pub struct MallowsCayleyFit {
     pub center: Vec<String>,
     pub phi: f64,
-    pub distance: u64,
+    pub distance: f64,
     pub log_likelihood: f64,
 }
 
@@ -31,22 +31,24 @@ impl DistanceWorkspace {
     }
 }
 
-pub fn fit(rankings: &[Vec<String>]) -> Result<MallowsCayleyFit, String> {
+pub fn fit(rankings: &[Vec<String>], weights: &[f64]) -> Result<MallowsCayleyFit, String> {
     let (items, encoded) = encode_rankings(rankings)?;
+    crate::ranking::validate_weights(weights, encoded.len())?;
     let n_items = items.len();
+    let total_weight: f64 = weights.iter().sum();
 
     let (center_indices, distance) = if n_items <= EXACT_ITEM_LIMIT {
-        exact_center(&encoded, n_items)
+        exact_center(&encoded, weights, n_items)
     } else {
-        approximate_center(&encoded, n_items)
+        approximate_center(&encoded, weights, n_items)
     };
 
     let center = center_indices
         .into_iter()
         .map(|index| items[index].clone())
         .collect();
-    let phi = estimate_phi(distance as f64 / encoded.len() as f64, n_items);
-    let log_likelihood = log_likelihood(distance, encoded.len(), n_items, phi);
+    let phi = estimate_phi(distance / total_weight.max(f64::MIN_POSITIVE), n_items);
+    let log_likelihood = log_likelihood(distance, total_weight, n_items, phi);
 
     Ok(MallowsCayleyFit {
         center,
@@ -107,9 +109,10 @@ fn cayley_distance(positions: &[usize], visited: &mut [bool]) -> u64 {
 
 fn total_distance(
     encoded: &[Vec<usize>],
+    weights: &[f64],
     order: &[usize],
     workspace: &mut DistanceWorkspace,
-) -> u64 {
+) -> f64 {
     let DistanceWorkspace {
         positions,
         mapped,
@@ -121,107 +124,117 @@ fn total_distance(
     }
     encoded
         .iter()
-        .map(|ranking| {
+        .zip(weights)
+        .map(|(ranking, &weight)| {
             for (index, &item) in ranking.iter().enumerate() {
                 mapped[index] = positions[item];
             }
-            cayley_distance(mapped, visited)
+            weight * cayley_distance(mapped, visited) as f64
         })
         .sum()
 }
 
-fn exact_center(encoded: &[Vec<usize>], n_items: usize) -> (Vec<usize>, u64) {
+fn exact_center(encoded: &[Vec<usize>], weights: &[f64], n_items: usize) -> (Vec<usize>, f64) {
     let mut order = vec![0_usize; n_items];
     let mut center_rank = vec![None; n_items];
     let mut best_order = Vec::new();
-    let mut best_distance = u64::MAX;
-    search_centers(
-        &mut order,
-        &mut center_rank,
-        0,
-        0,
+    let mut best_distance = f64::INFINITY;
+    let mut state = SearchState {
+        order: &mut order,
+        center_rank: &mut center_rank,
         encoded,
-        &mut best_order,
-        &mut best_distance,
-    );
+        weights,
+        best_order: &mut best_order,
+        best_distance: &mut best_distance,
+    };
+    search_centers(&mut state, 0, 0.0);
     (best_order, best_distance)
 }
 
 /// Incremental cost of fixing one more leading center item.
 /// For each ranking, follow the permutation from the newly fixed rank;
 /// hitting an unfixed item means this item is not the largest in its cycle.
-fn prefix_cost(encoded: &[Vec<usize>], center_rank: &[Option<usize>], position: usize) -> u64 {
+fn prefix_cost(
+    encoded: &[Vec<usize>],
+    weights: &[f64],
+    center_rank: &[Option<usize>],
+    position: usize,
+) -> f64 {
     encoded
         .iter()
-        .map(|ranking| {
+        .zip(weights)
+        .map(|(ranking, &weight)| {
             let mut current = position;
-            loop {
+            let cost: u64 = loop {
                 let item = ranking[current];
                 match center_rank[item] {
-                    None => return 1,
-                    Some(rank) if rank == position => return 0,
+                    None => break 1,
+                    Some(rank) if rank == position => break 0,
                     Some(rank) => current = rank,
                 }
-            }
+            };
+            weight * cost as f64
         })
         .sum()
 }
 
-fn search_centers(
-    order: &mut [usize],
-    center_rank: &mut [Option<usize>],
-    position: usize,
-    cost: u64,
-    encoded: &[Vec<usize>],
-    best_order: &mut Vec<usize>,
-    best_distance: &mut u64,
-) {
-    if position == order.len() {
-        *best_distance = cost;
-        *best_order = order.to_vec();
+struct SearchState<'a> {
+    order: &'a mut [usize],
+    center_rank: &'a mut [Option<usize>],
+    encoded: &'a [Vec<usize>],
+    weights: &'a [f64],
+    best_order: &'a mut Vec<usize>,
+    best_distance: &'a mut f64,
+}
+
+fn search_centers(state: &mut SearchState<'_>, position: usize, cost: f64) {
+    if position == state.order.len() {
+        *state.best_distance = cost;
+        state.best_order.clear();
+        state.best_order.extend_from_slice(state.order);
         return;
     }
 
-    for item in 0..order.len() {
-        if center_rank[item].is_some() {
+    for item in 0..state.order.len() {
+        if state.center_rank[item].is_some() {
             continue;
         }
-        order[position] = item;
-        center_rank[item] = Some(position);
-        let next_cost = cost + prefix_cost(encoded, center_rank, position);
-        if next_cost < *best_distance {
-            search_centers(
-                order,
-                center_rank,
-                position + 1,
-                next_cost,
-                encoded,
-                best_order,
-                best_distance,
-            );
+        state.order[position] = item;
+        state.center_rank[item] = Some(position);
+        let next_cost =
+            cost + prefix_cost(state.encoded, state.weights, state.center_rank, position);
+        if next_cost < *state.best_distance {
+            search_centers(state, position + 1, next_cost);
         }
-        center_rank[item] = None;
+        state.center_rank[item] = None;
     }
 }
 
-fn approximate_center(encoded: &[Vec<usize>], n_items: usize) -> (Vec<usize>, u64) {
-    let mut starts = vec![(0..n_items).collect(), positional_borda(encoded, n_items)];
+fn approximate_center(
+    encoded: &[Vec<usize>],
+    weights: &[f64],
+    n_items: usize,
+) -> (Vec<usize>, f64) {
+    let mut starts = vec![
+        (0..n_items).collect(),
+        positional_borda(encoded, weights, n_items),
+    ];
     let mut workspace = DistanceWorkspace::new(n_items);
 
     if n_items <= DATA_START_ITEM_LIMIT {
         let step = encoded.len().div_ceil(DATA_STARTS);
-        let mut data_starts: Vec<(u64, Vec<usize>)> = encoded
+        let mut data_starts: Vec<(f64, Vec<usize>)> = encoded
             .iter()
             .step_by(step)
             .take(DATA_STARTS)
             .map(|ranking| {
                 (
-                    total_distance(encoded, ranking, &mut workspace),
+                    total_distance(encoded, weights, ranking, &mut workspace),
                     ranking.clone(),
                 )
             })
             .collect();
-        data_starts.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        data_starts.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap().then_with(|| a.1.cmp(&b.1)));
 
         for (_, order) in data_starts {
             starts.push(order);
@@ -230,10 +243,10 @@ fn approximate_center(encoded: &[Vec<usize>], n_items: usize) -> (Vec<usize>, u6
 
     let max_sweeps = MAX_SWEEPS.min(n_items);
     let mut best_order = Vec::new();
-    let mut best_cost = u64::MAX;
+    let mut best_cost = f64::INFINITY;
     for order in &mut starts {
-        improve_order(order, encoded, max_sweeps, &mut workspace);
-        let cost = total_distance(encoded, order, &mut workspace);
+        improve_order(order, encoded, weights, max_sweeps, &mut workspace);
+        let cost = total_distance(encoded, weights, order, &mut workspace);
         if cost < best_cost || (cost == best_cost && *order < best_order) {
             best_cost = cost;
             best_order = order.clone();
@@ -243,26 +256,32 @@ fn approximate_center(encoded: &[Vec<usize>], n_items: usize) -> (Vec<usize>, u6
     (best_order, best_cost)
 }
 
-fn positional_borda(encoded: &[Vec<usize>], n_items: usize) -> Vec<usize> {
-    let mut position_sums = vec![0_u64; n_items];
-    for ranking in encoded {
+fn positional_borda(encoded: &[Vec<usize>], weights: &[f64], n_items: usize) -> Vec<usize> {
+    let mut position_sums = vec![0.0_f64; n_items];
+    for (ranking, &weight) in encoded.iter().zip(weights) {
         for (position, &item) in ranking.iter().enumerate() {
-            position_sums[item] += position as u64;
+            position_sums[item] += weight * position as f64;
         }
     }
     let mut order: Vec<usize> = (0..n_items).collect();
-    order.sort_by_key(|&item| (position_sums[item], item));
+    order.sort_by(|&a, &b| {
+        position_sums[a]
+            .partial_cmp(&position_sums[b])
+            .unwrap()
+            .then_with(|| a.cmp(&b))
+    });
     order
 }
 
 fn improve_order(
     order: &mut Vec<usize>,
     encoded: &[Vec<usize>],
+    weights: &[f64],
     max_sweeps: usize,
     workspace: &mut DistanceWorkspace,
 ) {
     for _ in 0..max_sweeps {
-        let Some((from, to)) = best_relocation(order, encoded, workspace) else {
+        let Some((from, to)) = best_relocation(order, encoded, weights, workspace) else {
             break;
         };
         let item = order.remove(from);
@@ -273,10 +292,11 @@ fn improve_order(
 fn best_relocation(
     order: &mut [usize],
     encoded: &[Vec<usize>],
+    weights: &[f64],
     workspace: &mut DistanceWorkspace,
 ) -> Option<(usize, usize)> {
     let n_items = order.len();
-    let current = total_distance(encoded, order, workspace);
+    let current = total_distance(encoded, weights, order, workspace);
     let mut best_cost = current;
     let mut best_move = None;
 
@@ -293,7 +313,7 @@ fn best_relocation(
                     order.copy_within(to..from, to + 1);
                 }
                 order[to] = item;
-                let cost = total_distance(encoded, order, workspace);
+                let cost = total_distance(encoded, weights, order, workspace);
                 if cost < best_cost {
                     best_cost = cost;
                     best_move = Some((from, to));
@@ -309,7 +329,7 @@ fn best_relocation(
     } else {
         for position in 0..n_items.saturating_sub(1) {
             order.swap(position, position + 1);
-            let cost = total_distance(encoded, order, workspace);
+            let cost = total_distance(encoded, weights, order, workspace);
             if cost < best_cost {
                 best_cost = cost;
                 best_move = Some((position, position + 1));
@@ -351,15 +371,15 @@ fn expected_distance(phi: f64, n_items: usize) -> f64 {
         .sum()
 }
 
-fn log_likelihood(distance: u64, n_rankings: usize, n_items: usize, phi: f64) -> f64 {
+fn log_likelihood(distance: f64, total_weight: f64, n_items: usize, phi: f64) -> f64 {
     if phi == 0.0 {
-        return if distance == 0 {
+        return if distance.abs() <= 1e-12 {
             0.0
         } else {
             f64::NEG_INFINITY
         };
     }
-    distance as f64 * phi.ln() - n_rankings as f64 * log_partition(phi, n_items)
+    distance * phi.ln() - total_weight * log_partition(phi, n_items)
 }
 
 fn log_partition(phi: f64, n_items: usize) -> f64 {

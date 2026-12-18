@@ -4,7 +4,9 @@ use crate::constants::{
 };
 use crate::linalg::solve;
 use crate::numeric::{logistic, standard_errors};
-use crate::ranking::{encode_partial_against, encode_partial_rankings, validate_unique};
+use crate::ranking::{
+    encode_partial_against, encode_partial_rankings, validate_unique, validate_weights,
+};
 
 const COEFFICIENT_LENGTH: &str = "coefficients must match items minus one baseline";
 
@@ -65,6 +67,7 @@ fn ranking_terms(ranking: &[usize], weights: &[f64]) -> RankingTerms {
 
 fn information_and_gradient(
     encoded: &[Vec<usize>],
+    sample_weights: &[f64],
     beta: &[f64],
     p: usize,
 ) -> (Vec<Vec<f64>>, Vec<f64>) {
@@ -75,7 +78,7 @@ fn information_and_gradient(
     let mut last_position = vec![0_usize; n_items];
     let mut ranked = vec![false; n_items];
 
-    for ranking in encoded {
+    for (ranking, &sample_weight) in encoded.iter().zip(sample_weights) {
         let terms = ranking_terms(ranking, &weights);
         let total_inverse = terms.cumulative_inverse.last().copied().unwrap_or(0.0);
         let total_inverse_squared = terms
@@ -96,25 +99,28 @@ fn information_and_gradient(
             if item < p {
                 let inverse = terms.cumulative_inverse[position];
                 let inverse_squared = terms.cumulative_inverse_squared[position];
-                gradient[item] += 1.0 - weights[item] * inverse;
-                information[item][item] +=
-                    weights[item] * inverse - weights[item] * weights[item] * inverse_squared;
+                gradient[item] += sample_weight * (1.0 - weights[item] * inverse);
+                information[item][item] += sample_weight
+                    * (weights[item] * inverse - weights[item] * weights[item] * inverse_squared);
             }
         }
 
         for item in 0..p {
             if !ranked[item] {
-                gradient[item] -= weights[item] * total_inverse;
-                information[item][item] += weights[item] * total_inverse
-                    - weights[item] * weights[item] * total_inverse_squared;
+                gradient[item] -= sample_weight * weights[item] * total_inverse;
+                information[item][item] += sample_weight
+                    * (weights[item] * total_inverse
+                        - weights[item] * weights[item] * total_inverse_squared);
             }
         }
 
         for first in 0..p {
             for second in (first + 1)..p {
                 let position = last_position[first].min(last_position[second]);
-                let cross =
-                    weights[first] * weights[second] * terms.cumulative_inverse_squared[position];
+                let cross = sample_weight
+                    * weights[first]
+                    * weights[second]
+                    * terms.cumulative_inverse_squared[position];
                 information[first][second] -= cross;
                 information[second][first] -= cross;
             }
@@ -124,22 +130,29 @@ fn information_and_gradient(
     (information, gradient)
 }
 
-fn log_likelihood(encoded: &[Vec<usize>], beta: &[f64]) -> f64 {
+fn log_likelihood(encoded: &[Vec<usize>], sample_weights: &[f64], beta: &[f64]) -> f64 {
     let weights: Vec<f64> = (0..=beta.len()).map(|item| weight(beta, item)).collect();
     let universe: f64 = weights.iter().sum();
     let mut total = 0.0;
-    for ranking in encoded {
+    for (ranking, &sample_weight) in encoded.iter().zip(sample_weights) {
         let mut removed = 0.0;
+        let mut value = 0.0;
         for &item in ranking {
             let denominator = (universe - removed).max(EPS);
-            total += coefficient(beta, item) - denominator.ln();
+            value += coefficient(beta, item) - denominator.ln();
             removed += weights[item];
         }
+        total += sample_weight * value;
     }
     total
 }
 
-pub fn fit(rankings: &[Vec<String>], tol: f64, max_iter: usize) -> Result<PlackettLuceFit, String> {
+pub fn fit(
+    rankings: &[Vec<String>],
+    sample_weights: &[f64],
+    tol: f64,
+    max_iter: usize,
+) -> Result<PlackettLuceFit, String> {
     if !tol.is_finite() || tol <= 0.0 {
         return Err(TOL_ERROR.to_string());
     }
@@ -147,12 +160,13 @@ pub fn fit(rankings: &[Vec<String>], tol: f64, max_iter: usize) -> Result<Placke
         return Err(MAX_ITER_ERROR.to_string());
     }
     let (items, encoded) = encode_partial_rankings(rankings)?;
+    validate_weights(sample_weights, encoded.len())?;
     let p = items.len() - 1;
     let mut beta = vec![0.0; p];
     let mut converged = false;
 
     for _ in 0..max_iter {
-        let (information, gradient) = information_and_gradient(&encoded, &beta, p);
+        let (information, gradient) = information_and_gradient(&encoded, sample_weights, &beta, p);
         let step = solve(information, &gradient, RIDGE)?;
         let next: Vec<f64> = step
             .iter()
@@ -174,7 +188,7 @@ pub fn fit(rankings: &[Vec<String>], tol: f64, max_iter: usize) -> Result<Placke
         }
     }
 
-    let (final_information, _) = information_and_gradient(&encoded, &beta, p);
+    let (final_information, _) = information_and_gradient(&encoded, sample_weights, &beta, p);
     let std_errors = standard_errors(&final_information, RIDGE);
 
     Ok(PlackettLuceFit {
@@ -182,7 +196,7 @@ pub fn fit(rankings: &[Vec<String>], tol: f64, max_iter: usize) -> Result<Placke
         coef_names: items.iter().take(p).cloned().collect(),
         std_errors,
         items,
-        log_likelihood: log_likelihood(&encoded, &beta),
+        log_likelihood: log_likelihood(&encoded, sample_weights, &beta),
         converged,
     })
 }

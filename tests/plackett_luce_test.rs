@@ -16,7 +16,7 @@ fn rankings() -> Vec<Vec<String>> {
 #[test]
 fn fit_log_prob_and_pairwise_probability_are_consistent() {
     let rows = rankings();
-    let model = fit(&rows, 1e-10, 100).unwrap();
+    let model = fit(&rows, &vec![1.0; rows.len()], 1e-10, 100).unwrap();
 
     let terms = log_prob(&rows, &model.coefficients, &model.items).unwrap();
     let sum: f64 = terms.iter().sum();
@@ -31,13 +31,31 @@ fn fit_log_prob_and_pairwise_probability_are_consistent() {
 
 #[test]
 fn rejects_invalid_rankings_and_coefficients() {
-    assert!(fit(&[], 1e-10, 100).is_err());
-    assert!(fit(&rankings(), 0.0, 100).is_err());
-    assert!(fit(&rankings(), 1e-10, 0).is_err());
-    assert!(fit(&[vec!["a".to_string()]], 1e-10, 100).is_err());
+    assert!(fit(&[], &[], 1e-10, 100).is_err());
+    assert!(
+        {
+            let r = rankings();
+            fit(&r, &vec![1.0; r.len()], 0.0, 100)
+        }
+        .is_err()
+    );
+    assert!(
+        {
+            let r = rankings();
+            fit(&r, &vec![1.0; r.len()], 1e-10, 0)
+        }
+        .is_err()
+    );
+    assert!(
+        {
+            let r = vec![vec!["a".to_string()]];
+            fit(&r, &[1.0], 1e-10, 100)
+        }
+        .is_err()
+    );
 
     let rows = rankings();
-    let model = fit(&rows, 1e-10, 100).unwrap();
+    let model = fit(&rows, &vec![1.0; rows.len()], 1e-10, 100).unwrap();
     assert!(log_prob(&rows, &[], &model.items).is_err());
     let other = vec![vec!["a".to_string()], vec!["z".to_string()]];
     assert!(log_prob(&other, &model.coefficients, &model.items).is_err());
@@ -52,7 +70,7 @@ fn partial_rankings_union_items_and_sum_to_log_likelihood() {
         vec!["b".to_string()],
         vec!["b".to_string(), "c".to_string()],
     ];
-    let model = fit(&rows, 1e-10, 100).unwrap();
+    let model = fit(&rows, &vec![1.0; rows.len()], 1e-10, 100).unwrap();
 
     assert_eq!(model.items, ["a", "b", "c"]);
     let terms = log_prob(&rows, &model.coefficients, &model.items).unwrap();
@@ -63,7 +81,11 @@ fn partial_rankings_union_items_and_sum_to_log_likelihood() {
 
 #[test]
 fn sampling_is_reproducible_and_complete() {
-    let model = fit(&rankings(), 1e-10, 100).unwrap();
+    let model = {
+        let r = rankings();
+        fit(&r, &vec![1.0; r.len()], 1e-10, 100)
+    }
+    .unwrap();
     let first = sample(&model.coefficients, &model.items, 5, 42).unwrap();
     assert_eq!(
         first,
@@ -82,7 +104,7 @@ fn log_prob_sums_to_log_likelihood() {
         vec!["a".to_string(), "c".to_string(), "b".to_string()],
         vec!["b".to_string(), "a".to_string(), "c".to_string()],
     ];
-    let model = fit(&rows, 1e-10, 100).unwrap();
+    let model = fit(&rows, &vec![1.0; rows.len()], 1e-10, 100).unwrap();
     let terms = log_prob(&rows, &model.coefficients, &model.items).unwrap();
     let sum: f64 = terms.iter().sum();
     assert!((sum - model.log_likelihood).abs() < 1e-8);
@@ -96,7 +118,7 @@ fn recover_strongest_item() {
         vec!["a".to_string(), "b".to_string()],
         vec!["b".to_string(), "a".to_string()],
     ];
-    let model = fit(&rows, 1e-10, 100).unwrap();
+    let model = fit(&rows, &vec![1.0; rows.len()], 1e-10, 100).unwrap();
     assert!(model.coefficients[0] > 0.0);
     assert!(model.converged);
 }

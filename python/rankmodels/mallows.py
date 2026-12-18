@@ -7,27 +7,32 @@ from numpy.typing import NDArray
 from .base import Model
 from .constants import DEFAULT_N_SAMPLES, DEFAULT_SEED
 from .rankmodels import mallows_fit, mallows_log_prob, mallows_sample
-from .utils import mean_log_prob, ranking_rows, sample_args
+from .utils import mean_log_prob, prior_weights, ranking_rows, sample_args
 
 
 class Mallows(Model):
     center: list[str]
     phi: float
-    distance: int
+    distance: float
 
     def __init__(self) -> None:
         super().__init__()
         self.center = []
         self.phi = float("nan")
-        self.distance = 0
+        self.distance = 0.0
 
-    def fit(self, rankings: Sequence[Sequence[str]]) -> Self:
+    def fit(
+        self,
+        rankings: Sequence[Sequence[str]],
+        weights: Sequence[float] | None = None,
+    ) -> Self:
         """Estimate the central ranking and dispersion from complete rankings."""
         rows = ranking_rows(rankings)
-        result = mallows_fit(rows)
+        observation_weights = prior_weights(weights, len(rows))
+        result = mallows_fit(rows, observation_weights)
         self.center = list(result.center)
         self.phi = float(result.phi)
-        self.distance = int(result.distance)
+        self.distance = float(result.distance)
         self.log_likelihood = float(result.log_likelihood)
         self.n_items = len(self.center)
         self.n_rankings = len(rows)

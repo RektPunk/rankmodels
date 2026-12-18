@@ -29,8 +29,9 @@ impl From<GeneralizedMallowsFit> for PyGeneralizedMallowsFit {
 pub fn generalized_mallows_fit(
     py: Python<'_>,
     rankings: Vec<Vec<String>>,
+    weights: Vec<f64>,
 ) -> PyResult<PyGeneralizedMallowsFit> {
-    py.detach(move || fit(&rankings))
+    py.detach(move || fit(&rankings, &weights))
         .map(Into::into)
         .map_err(PyValueError::new_err)
 }

@@ -11,7 +11,7 @@ from .rankmodels import (
     babington_smith_log_prob,
     babington_smith_sample,
 )
-from .utils import mean_log_prob, pair_rows, ranking_rows, sample_args
+from .utils import mean_log_prob, pair_rows, prior_weights, ranking_rows, sample_args
 
 
 class BabingtonSmith(Model):
@@ -29,10 +29,15 @@ class BabingtonSmith(Model):
         self._matrix_cache = []
         self._matrix_signature = None
 
-    def fit(self, rankings: Sequence[Sequence[str]]) -> Self:
+    def fit(
+        self,
+        rankings: Sequence[Sequence[str]],
+        weights: Sequence[float] | None = None,
+    ) -> Self:
         """Estimate each pairwise probability from complete or top-k rankings."""
         rows = ranking_rows(rankings)
-        result = babington_smith_fit(rows)
+        observation_weights = prior_weights(weights, len(rows))
+        result = babington_smith_fit(rows, observation_weights)
 
         self.items = [str(item) for item in result.items]
         self._index = {item: index for index, item in enumerate(self.items)}

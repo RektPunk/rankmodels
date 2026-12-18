@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 
-use crate::constants::{MIN_ITEMS, MIN_ITEMS_ERROR};
+use crate::constants::{MIN_ITEMS, MIN_ITEMS_ERROR, WEIGHTS_RANGE};
 
+const WEIGHTS_LENGTH: &str = "weights must match the number of rankings";
 const MISSING_RANKINGS: &str = "rankings must contain at least one ranking";
 const SAME_ITEMS: &str = "each ranking must contain the same items";
 const DUPLICATE_ITEMS: &str = "rankings must not contain duplicate items";
@@ -128,20 +129,38 @@ pub(crate) fn validate_unique(items: &[String]) -> Result<(), String> {
     index_items(items).map(|_| ())
 }
 
+/// Check that weights match the number of items and are finite and non-negative.
+pub(crate) fn validate_weights(weights: &[f64], n: usize) -> Result<(), String> {
+    if weights.len() != n {
+        return Err(WEIGHTS_LENGTH.to_string());
+    }
+    if weights
+        .iter()
+        .any(|value| !value.is_finite() || *value < 0.0)
+    {
+        return Err(WEIGHTS_RANGE.to_string());
+    }
+    Ok(())
+}
+
 /// Count, for each ordered pair, how often the first item is ranked above the second.
 /// Rankings may be partial top-k lists over a fixed item universe:
 /// items listed earlier beat later listed items, and every listed item beats every unlisted item.
 /// Unlisted items are treated as an unordered tail, so no win is recorded between them.
-pub(crate) fn pairwise_wins(encoded: &[Vec<usize>], n_items: usize) -> Vec<Vec<u64>> {
-    let mut wins = vec![vec![0_u64; n_items]; n_items];
+pub(crate) fn pairwise_wins(
+    encoded: &[Vec<usize>],
+    n_items: usize,
+    weights: &[f64],
+) -> Vec<Vec<f64>> {
+    let mut wins = vec![vec![0.0_f64; n_items]; n_items];
     let mut seen = vec![false; n_items];
     let mut tail = Vec::new();
-    for ranking in encoded {
+    for (ranking, &weight) in encoded.iter().zip(weights) {
         seen.fill(false);
         for (position, &first) in ranking.iter().enumerate() {
             seen[first] = true;
             for &second in ranking.iter().skip(position + 1) {
-                wins[first][second] += 1;
+                wins[first][second] += weight;
             }
         }
         // In a top-k ranking, every ranked item beats every unranked item.
@@ -151,7 +170,7 @@ pub(crate) fn pairwise_wins(encoded: &[Vec<usize>], n_items: usize) -> Vec<Vec<u
             for &first in ranking {
                 let row = &mut wins[first];
                 for &second in &tail {
-                    row[second] += 1;
+                    row[second] += weight;
                 }
             }
         }
@@ -199,29 +218,29 @@ mod tests {
     #[test]
     fn pairwise_wins_counts_ranked_pairs() {
         let encoded = vec![vec![0, 1, 2], vec![2, 0, 1]];
-        let wins = pairwise_wins(&encoded, 3);
-        assert_eq!(wins[0][1], 2);
-        assert_eq!(wins[2][0], 1);
-        assert_eq!(wins[1][2], 1);
-        assert_eq!(wins[1][0], 0);
+        let wins = pairwise_wins(&encoded, 3, &[1.0, 1.0]);
+        assert_eq!(wins[0][1], 2.0);
+        assert_eq!(wins[2][0], 1.0);
+        assert_eq!(wins[1][2], 1.0);
+        assert_eq!(wins[1][0], 0.0);
     }
 
     #[test]
     fn pairwise_wins_treats_unlisted_as_topk_tail() {
         // items 0:a,1:b,2:c,3:d ; ranking [a, c] means a>c, a>b, a>d, c>b, c>d
         let encoded = vec![vec![0, 2]];
-        let wins = pairwise_wins(&encoded, 4);
-        assert_eq!(wins[0][2], 1);
-        assert_eq!(wins[0][1], 1);
-        assert_eq!(wins[0][3], 1);
-        assert_eq!(wins[2][1], 1);
-        assert_eq!(wins[2][3], 1);
+        let wins = pairwise_wins(&encoded, 4, &[1.0]);
+        assert_eq!(wins[0][2], 1.0);
+        assert_eq!(wins[0][1], 1.0);
+        assert_eq!(wins[0][3], 1.0);
+        assert_eq!(wins[2][1], 1.0);
+        assert_eq!(wins[2][3], 1.0);
         // unlisted items b,d have no observed order between them
-        assert_eq!(wins[1][3], 0);
-        assert_eq!(wins[3][1], 0);
+        assert_eq!(wins[1][3], 0.0);
+        assert_eq!(wins[3][1], 0.0);
         // no reverse wins
-        assert_eq!(wins[1][0], 0);
-        assert_eq!(wins[3][0], 0);
+        assert_eq!(wins[1][0], 0.0);
+        assert_eq!(wins[3][0], 0.0);
     }
 
     #[test]

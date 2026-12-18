@@ -1,7 +1,5 @@
-use std::cmp::Reverse;
-
 use crate::constants::{BISECTION_STEPS, MAX_EXACT_ITEMS, MIN_ITEMS, MIN_ITEMS_ERROR, PHI_RANGE};
-use crate::ranking::{encode_one, encode_rankings, index_items, pairwise_wins};
+use crate::ranking::{encode_one, encode_rankings, index_items, pairwise_wins, validate_weights};
 
 const UNIFORM_PAIR_FACTOR: f64 = 4.0;
 const MAX_SWEEPS: usize = 128;
@@ -13,27 +11,29 @@ const DATA_START_ITEM_LIMIT: usize = 64;
 pub struct MallowsFit {
     pub center: Vec<String>,
     pub phi: f64,
-    pub distance: u64,
+    pub distance: f64,
     pub log_likelihood: f64,
 }
 
-pub fn fit(rankings: &[Vec<String>]) -> Result<MallowsFit, String> {
+pub fn fit(rankings: &[Vec<String>], weights: &[f64]) -> Result<MallowsFit, String> {
     let (items, encoded) = encode_rankings(rankings)?;
+    validate_weights(weights, encoded.len())?;
     let n_items = items.len();
-    let wins = pairwise_wins(&encoded, n_items);
+    let total_weight: f64 = weights.iter().sum();
+    let wins = pairwise_wins(&encoded, n_items, weights);
 
     let (center_indices, distance) = if n_items <= MAX_EXACT_ITEMS {
         exact_center(&wins)
     } else {
-        approximate_center(&wins, &encoded)
+        approximate_center(&wins, &encoded, weights)
     };
 
     let center = center_indices
         .into_iter()
         .map(|index| items[index].clone())
         .collect();
-    let phi = estimate_phi(distance as f64 / encoded.len() as f64, n_items);
-    let log_likelihood = log_likelihood(distance, encoded.len(), n_items, phi);
+    let phi = estimate_phi(distance / total_weight.max(f64::MIN_POSITIVE), n_items);
+    let log_likelihood = log_likelihood(distance, total_weight, n_items, phi);
 
     Ok(MallowsFit {
         center,
@@ -93,14 +93,14 @@ fn kendall_distance_from_positions(positions: &[usize]) -> usize {
     distance
 }
 
-fn exact_center(wins: &[Vec<u64>]) -> (Vec<usize>, u64) {
+fn exact_center(wins: &[Vec<f64>]) -> (Vec<usize>, f64) {
     let n_items = wins.len();
     let n_states = 1_usize << n_items;
 
     // Cost of appending `last` after every item in `previous`.
-    let append_cost = |previous: usize, last: usize| -> u64 {
+    let append_cost = |previous: usize, last: usize| -> f64 {
         let mut bits = previous;
-        let mut total = 0_u64;
+        let mut total = 0.0_f64;
         while bits != 0 {
             let first = bits.trailing_zeros() as usize;
             total += wins[last][first];
@@ -110,10 +110,10 @@ fn exact_center(wins: &[Vec<u64>]) -> (Vec<usize>, u64) {
     };
 
     // Subset DP for the exact Kemeny optimal ranking.
-    let mut best_cost = vec![u64::MAX; n_states];
+    let mut best_cost = vec![f64::INFINITY; n_states];
     let mut last_item = vec![usize::MAX; n_states];
 
-    best_cost[0] = 0;
+    best_cost[0] = 0.0;
     for mask in 1..n_states {
         let mut remaining = mask;
         while remaining != 0 {
@@ -141,20 +141,24 @@ fn exact_center(wins: &[Vec<u64>]) -> (Vec<usize>, u64) {
     (center, distance)
 }
 
-fn approximate_center(wins: &[Vec<u64>], encoded: &[Vec<usize>]) -> (Vec<usize>, u64) {
+fn approximate_center(
+    wins: &[Vec<f64>],
+    encoded: &[Vec<usize>],
+    weights: &[f64],
+) -> (Vec<usize>, f64) {
     let n_items = wins.len();
     let mut starts = vec![
         (0..n_items).collect(),
-        positional_borda(encoded, n_items),
+        positional_borda(encoded, weights, n_items),
         wins_order(wins),
         greedy_order(wins),
     ];
     if n_items <= DATA_START_ITEM_LIMIT {
-        let mut data_starts: Vec<(u64, Vec<usize>)> = encoded
+        let mut data_starts: Vec<(f64, Vec<usize>)> = encoded
             .iter()
             .map(|ranking| (objective(ranking, wins), ranking.clone()))
             .collect();
-        data_starts.sort_by_key(|(cost, order)| (*cost, order.clone()));
+        data_starts.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap().then_with(|| a.1.cmp(&b.1)));
         for (_, order) in data_starts.into_iter().take(DATA_STARTS) {
             starts.push(order);
         }
@@ -163,7 +167,7 @@ fn approximate_center(wins: &[Vec<u64>], encoded: &[Vec<usize>]) -> (Vec<usize>,
     let max_sweeps = MAX_SWEEPS.min(n_items.max(MIN_SWEEPS));
 
     let mut best_order = Vec::new();
-    let mut best_cost = u64::MAX;
+    let mut best_cost = f64::INFINITY;
     for order in &mut starts {
         improve_order(order, wins, max_sweeps);
         let cost = objective(order, wins);
@@ -176,26 +180,38 @@ fn approximate_center(wins: &[Vec<u64>], encoded: &[Vec<usize>]) -> (Vec<usize>,
     (best_order, best_cost)
 }
 
-fn positional_borda(encoded: &[Vec<usize>], n_items: usize) -> Vec<usize> {
-    let mut position_sums = vec![0_u64; n_items];
-    for ranking in encoded {
+fn positional_borda(encoded: &[Vec<usize>], weights: &[f64], n_items: usize) -> Vec<usize> {
+    let mut position_sums = vec![0.0_f64; n_items];
+    for (ranking, &weight) in encoded.iter().zip(weights) {
         for (position, &item) in ranking.iter().enumerate() {
-            position_sums[item] += position as u64;
+            position_sums[item] += weight * position as f64;
         }
     }
 
     let mut order: Vec<usize> = (0..n_items).collect();
-    order.sort_by_key(|&item| (position_sums[item], item));
+    order.sort_by(|&a, &b| {
+        position_sums[a]
+            .partial_cmp(&position_sums[b])
+            .unwrap()
+            .then_with(|| a.cmp(&b))
+    });
     order
 }
 
-fn wins_order(wins: &[Vec<u64>]) -> Vec<usize> {
+fn wins_order(wins: &[Vec<f64>]) -> Vec<usize> {
     let mut order: Vec<usize> = (0..wins.len()).collect();
-    order.sort_by_key(|&item| (Reverse(wins[item].iter().sum::<u64>()), item));
+    order.sort_by(|&a, &b| {
+        wins[b]
+            .iter()
+            .sum::<f64>()
+            .partial_cmp(&wins[a].iter().sum::<f64>())
+            .unwrap()
+            .then_with(|| a.cmp(&b))
+    });
     order
 }
 
-fn greedy_order(wins: &[Vec<u64>]) -> Vec<usize> {
+fn greedy_order(wins: &[Vec<f64>]) -> Vec<usize> {
     let mut order = Vec::with_capacity(wins.len());
     for item in wins_order(wins) {
         if order.is_empty() {
@@ -204,7 +220,7 @@ fn greedy_order(wins: &[Vec<u64>]) -> Vec<usize> {
         }
 
         let mut best_position = 0;
-        let mut best_cost = u64::MAX;
+        let mut best_cost = f64::INFINITY;
         for position in 0..=order.len() {
             let cost = insertion_cost(&order, item, position, wins);
             if cost < best_cost {
@@ -218,7 +234,7 @@ fn greedy_order(wins: &[Vec<u64>]) -> Vec<usize> {
     order
 }
 
-fn insertion_cost(order: &[usize], item: usize, position: usize, wins: &[Vec<u64>]) -> u64 {
+fn insertion_cost(order: &[usize], item: usize, position: usize, wins: &[Vec<f64>]) -> f64 {
     order
         .iter()
         .enumerate()
@@ -232,8 +248,8 @@ fn insertion_cost(order: &[usize], item: usize, position: usize, wins: &[Vec<u64
         .sum()
 }
 
-fn objective(order: &[usize], wins: &[Vec<u64>]) -> u64 {
-    let mut total = 0_u64;
+fn objective(order: &[usize], wins: &[Vec<f64>]) -> f64 {
+    let mut total = 0.0_f64;
     for (index, &first) in order.iter().enumerate() {
         for &second in order.iter().skip(index + 1) {
             total += wins[second][first];
@@ -243,13 +259,13 @@ fn objective(order: &[usize], wins: &[Vec<u64>]) -> u64 {
     total
 }
 
-fn best_insertion(order: &[usize], wins: &[Vec<u64>]) -> Option<(u64, usize, usize)> {
+fn best_insertion(order: &[usize], wins: &[Vec<f64>]) -> Option<(f64, usize, usize)> {
     let n_items = order.len();
     let mut best = None;
 
     for from in 0..n_items {
         let item = order[from];
-        let mut suffix = 0_u64;
+        let mut suffix = 0.0_f64;
         for (index, &placed) in order.iter().enumerate() {
             if index != from {
                 suffix += wins[placed][item];
@@ -258,12 +274,12 @@ fn best_insertion(order: &[usize], wins: &[Vec<u64>]) -> Option<(u64, usize, usi
         let current = order[..from]
             .iter()
             .map(|&placed| wins[item][placed])
-            .sum::<u64>()
+            .sum::<f64>()
             + order[from + 1..]
                 .iter()
                 .map(|&placed| wins[placed][item])
-                .sum::<u64>();
-        let mut prefix = 0_u64;
+                .sum::<f64>();
+        let mut prefix = 0.0_f64;
         for position in 0..n_items {
             let candidate = prefix + suffix;
             if candidate < current {
@@ -290,7 +306,7 @@ fn best_insertion(order: &[usize], wins: &[Vec<u64>]) -> Option<(u64, usize, usi
     best
 }
 
-fn improve_order(order: &mut Vec<usize>, wins: &[Vec<u64>], max_sweeps: usize) {
+fn improve_order(order: &mut Vec<usize>, wins: &[Vec<f64>], max_sweeps: usize) {
     for _ in 0..max_sweeps {
         match best_insertion(order, wins) {
             Some((_, from, to)) => {
@@ -342,16 +358,16 @@ fn expected_distance(phi: f64, n_items: usize) -> f64 {
     total
 }
 
-fn log_likelihood(distance: u64, n_rankings: usize, n_items: usize, phi: f64) -> f64 {
+fn log_likelihood(distance: f64, total_weight: f64, n_items: usize, phi: f64) -> f64 {
     if phi == 0.0 {
-        return if distance == 0 {
+        return if distance.abs() <= 1e-12 {
             0.0
         } else {
             f64::NEG_INFINITY
         };
     }
 
-    distance as f64 * phi.ln() - n_rankings as f64 * log_partition(phi, n_items)
+    distance * phi.ln() - total_weight * log_partition(phi, n_items)
 }
 
 fn log_partition(phi: f64, n_items: usize) -> f64 {
@@ -377,10 +393,10 @@ mod tests {
     fn positional_borda_orders_items_by_position_sum() {
         // Item 2 is always first, item 0 second, item 1 last.
         let rows = vec![vec![2, 0, 1], vec![2, 0, 1]];
-        assert_eq!(positional_borda(&rows, 3), vec![2, 0, 1]);
+        assert_eq!(positional_borda(&rows, &[1.0, 1.0], 3), vec![2, 0, 1]);
 
         // Position sums: item 0 -> 1, item 1 -> 3, item 2 -> 5.
         let rows = vec![vec![0, 1, 2], vec![0, 2, 1], vec![1, 0, 2]];
-        assert_eq!(positional_borda(&rows, 3), vec![0, 1, 2]);
+        assert_eq!(positional_borda(&rows, &[1.0, 1.0, 1.0], 3), vec![0, 1, 2]);
     }
 }

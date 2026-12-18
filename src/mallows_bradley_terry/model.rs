@@ -1,6 +1,6 @@
 use crate::babington_smith::model::log_prob as babington_smith_log_prob;
 use crate::constants::{EPS, NEUTRAL_PROBABILITY, SMOOTHING_COUNT};
-use crate::ranking::{encode_partial_rankings, pairwise_wins};
+use crate::ranking::{encode_partial_rankings, pairwise_wins, validate_weights};
 
 #[derive(Clone, Debug)]
 pub struct MallowsBradleyTerryFit {
@@ -11,16 +11,17 @@ pub struct MallowsBradleyTerryFit {
     pub log_likelihood: f64,
 }
 
-pub fn fit(rankings: &[Vec<String>]) -> Result<MallowsBradleyTerryFit, String> {
+pub fn fit(rankings: &[Vec<String>], weights: &[f64]) -> Result<MallowsBradleyTerryFit, String> {
     let (items, encoded) = encode_partial_rankings(rankings)?;
+    validate_weights(weights, encoded.len())?;
     let m = items.len();
-    let wins = pairwise_wins(&encoded, m);
+    let wins = pairwise_wins(&encoded, m, weights);
 
     let mut abilities: Vec<f64> = (0..m)
         .map(|first| {
             (0..m)
                 .filter(|&second| second != first)
-                .map(|second| wins[first][second] as f64)
+                .map(|second| wins[first][second])
                 .sum::<f64>()
                 + SMOOTHING_COUNT
         })
@@ -43,7 +44,8 @@ pub fn fit(rankings: &[Vec<String>]) -> Result<MallowsBradleyTerryFit, String> {
     let mut tail = Vec::new();
     let log_likelihood = encoded
         .iter()
-        .map(|ranking| {
+        .zip(weights)
+        .map(|(ranking, &weight)| {
             seen.fill(false);
             for &item in ranking {
                 seen[item] = true;
@@ -62,7 +64,7 @@ pub fn fit(rankings: &[Vec<String>]) -> Result<MallowsBradleyTerryFit, String> {
                     value += row[second].max(EPS).ln();
                 }
             }
-            value
+            weight * value
         })
         .sum();
 

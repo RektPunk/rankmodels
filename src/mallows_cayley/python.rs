@@ -12,7 +12,7 @@ pub struct PyMallowsCayleyFit {
     #[pyo3(get)]
     phi: f64,
     #[pyo3(get)]
-    distance: u64,
+    distance: f64,
     #[pyo3(get)]
     log_likelihood: f64,
 }
@@ -32,9 +32,10 @@ impl From<MallowsCayleyFit> for PyMallowsCayleyFit {
 pub fn mallows_cayley_fit(
     py: Python<'_>,
     rankings: Vec<Vec<String>>,
+    weights: Vec<f64>,
 ) -> PyResult<PyMallowsCayleyFit> {
     let fit = py
-        .detach(move || fit(&rankings))
+        .detach(move || fit(&rankings, &weights))
         .map_err(PyValueError::new_err)?;
     Ok(fit.into())
 }

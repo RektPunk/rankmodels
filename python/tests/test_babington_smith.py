@@ -168,3 +168,20 @@ def test_non_string_items_are_coerced():
         1.0 - model.probabilities[("1", "2")]
     )
     assert model.sample(2, seed=1)[0] in (["1", "2"], ["2", "1"])
+
+
+def test_fit_weights_integer_expansion_matches_repeated_rows():
+    expanded = [["A", "B", "C", "D"]] * 3 + [["D", "C", "B", "A"]]
+    compact = [["A", "B", "C", "D"], ["D", "C", "B", "A"]]
+
+    m_expanded = BabingtonSmith().fit(expanded)
+    m_weighted = BabingtonSmith().fit(compact, weights=[3.0, 1.0])
+    m_none = BabingtonSmith().fit(expanded, weights=None)
+
+    assert m_weighted.items == m_expanded.items
+    assert m_weighted.probabilities.keys() == m_expanded.probabilities.keys()
+    for k in m_expanded.probabilities:
+        assert m_weighted.probabilities[k] == pytest.approx(m_expanded.probabilities[k])
+        assert m_none.probabilities[k] == pytest.approx(m_expanded.probabilities[k])
+    assert m_weighted.log_likelihood == pytest.approx(m_expanded.log_likelihood)
+    assert m_none.log_likelihood == pytest.approx(m_expanded.log_likelihood)

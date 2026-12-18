@@ -1,7 +1,9 @@
 use crate::constants::{
     EPS, MATCH_MATRIX_ITEMS, MIN_ITEMS, MIN_ITEMS_ERROR, NEUTRAL_PROBABILITY, SMOOTHING_COUNT,
 };
-use crate::ranking::{encode_partial_against, encode_partial_rankings, pairwise_wins};
+use crate::ranking::{
+    encode_partial_against, encode_partial_rankings, pairwise_wins, validate_weights,
+};
 
 const COMPLEMENT_TOL: f64 = 1e-8;
 
@@ -40,29 +42,32 @@ pub(crate) fn validate_probabilities(probabilities: &[Vec<f64>]) -> Result<(), S
     Ok(())
 }
 
-pub fn fit(rankings: &[Vec<String>]) -> Result<BabingtonSmithFit, String> {
+pub fn fit(rankings: &[Vec<String>], weights: &[f64]) -> Result<BabingtonSmithFit, String> {
     let (items, encoded) = encode_partial_rankings(rankings)?;
+    validate_weights(weights, encoded.len())?;
     let m = items.len();
-    let wins = pairwise_wins(&encoded, m);
+    let wins = pairwise_wins(&encoded, m, weights);
     let mut probabilities = vec![vec![NEUTRAL_PROBABILITY; m]; m];
     for first in 0..m {
         for second in first + 1..m {
             let n_obs = wins[first][second] + wins[second][first];
-            let estimate = if n_obs == 0 {
+            let estimate = if n_obs == 0.0 {
                 NEUTRAL_PROBABILITY
             } else {
-                (wins[first][second] as f64 + SMOOTHING_COUNT) / (n_obs as f64 + 1.0)
+                (wins[first][second] + SMOOTHING_COUNT) / (n_obs + 1.0)
             };
             probabilities[first][second] = estimate;
             probabilities[second][first] = 1.0 - estimate;
         }
     }
     let terms = log_prob_encoded(&encoded, &probabilities)?;
+    let log_likelihood = terms.iter().zip(weights).map(|(&v, &w)| v * w).sum();
+
     Ok(BabingtonSmithFit {
         items,
         probabilities,
         n_rankings: encoded.len(),
-        log_likelihood: terms.into_iter().sum(),
+        log_likelihood,
     })
 }
 

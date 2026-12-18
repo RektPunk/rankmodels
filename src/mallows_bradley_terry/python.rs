@@ -35,8 +35,9 @@ impl From<MallowsBradleyTerryFit> for PyMallowsBradleyTerryFit {
 pub fn mallows_bradley_terry_fit(
     py: Python<'_>,
     rankings: Vec<Vec<String>>,
+    weights: Vec<f64>,
 ) -> PyResult<PyMallowsBradleyTerryFit> {
-    py.detach(move || fit(&rankings))
+    py.detach(move || fit(&rankings, &weights))
         .map(PyMallowsBradleyTerryFit::from)
         .map_err(PyValueError::new_err)
 }
