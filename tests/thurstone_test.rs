@@ -53,7 +53,7 @@ fn fit_recovers_ability_order() {
     assert!((terms.iter().sum::<f64>() - model.log_likelihood).abs() < 1e-8);
     assert!(model.coefficients[0] > model.coefficients[1]);
     assert!(model.coefficients[1] > 0.0);
-    assert_eq!(model.coef_names, vec!["a", "b"]);
+    assert_eq!(&model.items[..2], ["a", "b"]);
     assert_eq!(model.items[2], "c");
     assert!(model.converged);
     assert!(model.log_likelihood.is_finite());
@@ -106,7 +106,7 @@ fn standard_errors_are_finite() {
     let (design, _, _) = make_design(&rows, &vec![1.0; rows.len()], &vec![1.0; rows.len()]);
     let model = fit(&design, &FitOptions::default()).unwrap();
 
-    assert_eq!(model.std_errors.len(), model.coef_names.len());
+    assert_eq!(model.std_errors.len(), model.items.len() - 1);
     for &std_error in &model.std_errors {
         assert!(std_error.is_finite());
         assert!(std_error > 0.0);

@@ -10,8 +10,6 @@ pub struct PyBenterFit {
     #[pyo3(get)]
     coefficients: Vec<f64>,
     #[pyo3(get)]
-    coef_names: Vec<String>,
-    #[pyo3(get)]
     std_errors: Vec<f64>,
     #[pyo3(get)]
     damping: Vec<f64>,
@@ -29,7 +27,6 @@ impl From<BenterFit> for PyBenterFit {
     fn from(fit: BenterFit) -> Self {
         Self {
             coefficients: fit.coefficients,
-            coef_names: fit.coef_names,
             std_errors: fit.std_errors,
             damping: fit.damping,
             damping_se: fit.damping_se,

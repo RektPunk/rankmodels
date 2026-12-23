@@ -42,7 +42,7 @@ fn fit_recovers_ability_order() {
     let fitted = fit(&data, &vec![1.0; data.len()], 1e-10, 100).unwrap();
 
     assert_eq!(fitted.items, vec!["a", "b", "c"]);
-    assert_eq!(fitted.coef_names, vec!["a", "b"]);
+    assert_eq!(&fitted.items[..2], ["a", "b"]);
     assert!(fitted.coefficients[0] > fitted.coefficients[1]);
     assert!(fitted.coefficients[1] > 0.0);
     assert!(

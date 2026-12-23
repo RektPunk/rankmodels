@@ -79,7 +79,7 @@ fn fit_recovers_abilities_and_tie_parameter() {
     assert!((model.coefficients[1] - abilities[1]).abs() < 1e-3);
     assert!((model.tie_parameter - tie_parameter).abs() < 1e-3);
     assert!(model.tie_parameter_se > 0.0 && model.tie_parameter_se.is_finite());
-    assert_eq!(model.coef_names, vec!["a", "b"]);
+    assert_eq!(&model.items[..2], ["a", "b"]);
     assert_eq!(model.items, vec!["a", "b", "c"]);
     assert!(model.log_likelihood.is_finite());
 }
@@ -204,7 +204,7 @@ fn standard_errors_are_finite() {
     let (design, _, _) = make_design(&rows, &outcome, &weights);
     let model = fit(&design, &FitOptions::default()).unwrap();
 
-    assert_eq!(model.std_errors.len(), model.coef_names.len());
+    assert_eq!(model.std_errors.len(), model.items.len() - 1);
     for &std_error in &model.std_errors {
         assert!(std_error.is_finite());
         assert!(std_error > 0.0);

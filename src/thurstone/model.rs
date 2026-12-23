@@ -34,7 +34,6 @@ impl Default for FitOptions {
 #[derive(Clone, Debug)]
 pub struct ThurstoneFit {
     pub coefficients: Vec<f64>,
-    pub coef_names: Vec<String>,
     pub std_errors: Vec<f64>,
     pub items: Vec<String>,
     pub log_likelihood: f64,
@@ -238,11 +237,9 @@ pub fn fit(design: &ThurstoneDesign, options: &FitOptions) -> Result<ThurstoneFi
     )
     .into_iter()
     .sum();
-    let coef_names = design.items.iter().take(p).cloned().collect();
 
     Ok(ThurstoneFit {
         coefficients: fit.coefficients,
-        coef_names,
         std_errors: fit.std_errors,
         items: design.items.clone(),
         log_likelihood,

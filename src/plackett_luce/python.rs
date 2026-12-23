@@ -10,8 +10,6 @@ pub struct PyPlackettLuceFit {
     #[pyo3(get)]
     coefficients: Vec<f64>,
     #[pyo3(get)]
-    coef_names: Vec<String>,
-    #[pyo3(get)]
     std_errors: Vec<f64>,
     #[pyo3(get)]
     items: Vec<String>,
@@ -25,7 +23,6 @@ impl From<PlackettLuceFit> for PyPlackettLuceFit {
     fn from(fit: PlackettLuceFit) -> Self {
         Self {
             coefficients: fit.coefficients,
-            coef_names: fit.coef_names,
             std_errors: fit.std_errors,
             items: fit.items,
             log_likelihood: fit.log_likelihood,

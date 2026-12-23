@@ -51,12 +51,12 @@ class Thurstone(ComparisonModel):
 
         self.coefficients = {
             str(name): float(value)
-            for name, value in zip(result.coef_names, result.coefficients, strict=True)
+            for name, value in zip(coef_names, result.coefficients, strict=True)
         }
         self._coefficients = list(self.coefficients.values())
         self._positions = {name: index for index, name in enumerate(self.coefficients)}
         self.abilities, self.ability_se = abilities_from_coefficients(
-            result.coef_names,
+            coef_names,
             result.coefficients,
             result.std_errors,
             result.items,

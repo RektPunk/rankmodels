@@ -37,7 +37,6 @@ impl Default for FitOptions {
 #[derive(Clone, Debug)]
 pub struct BradleyTerryFit {
     pub coefficients: Vec<f64>,
-    pub coef_names: Vec<String>,
     pub std_errors: Vec<f64>,
     pub items: Vec<String>,
     pub log_likelihood: f64,
@@ -279,11 +278,9 @@ pub fn fit(design: &BtDesign, options: &FitOptions) -> Result<BradleyTerryFit, S
         &fit.coefficients,
     );
     let log_likelihood = terms.into_iter().sum();
-    let coef_names = design.items.iter().take(p).cloned().collect();
 
     Ok(BradleyTerryFit {
         coefficients: fit.coefficients,
-        coef_names,
         std_errors: fit.std_errors,
         items: design.items.clone(),
         log_likelihood,

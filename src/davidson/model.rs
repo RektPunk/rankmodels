@@ -40,7 +40,6 @@ impl Default for FitOptions {
 #[derive(Clone, Debug)]
 pub struct DavidsonFit {
     pub coefficients: Vec<f64>,
-    pub coef_names: Vec<String>,
     pub std_errors: Vec<f64>,
     pub tie_parameter: f64,
     pub tie_parameter_se: f64,
@@ -287,11 +286,9 @@ pub fn fit(design: &DavidsonDesign, options: &FitOptions) -> Result<DavidsonFit,
     let log_likelihood = log_prob_terms(design, &coefficients, gamma, p)
         .into_iter()
         .sum();
-    let coef_names = design.items.iter().take(p).cloned().collect();
 
     Ok(DavidsonFit {
         coefficients,
-        coef_names,
         std_errors,
         tie_parameter,
         tie_parameter_se,

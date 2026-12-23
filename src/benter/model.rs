@@ -16,7 +16,6 @@ const MIN_DAMPING: f64 = 1e-3;
 #[derive(Clone, Debug)]
 pub struct BenterFit {
     pub coefficients: Vec<f64>,
-    pub coef_names: Vec<String>,
     pub std_errors: Vec<f64>,
     pub damping: Vec<f64>,
     pub damping_se: Vec<f64>,
@@ -254,7 +253,6 @@ pub fn fit(
 
     Ok(BenterFit {
         coefficients: beta.clone(),
-        coef_names: items.iter().take(p).cloned().collect(),
         std_errors,
         damping,
         damping_se,

@@ -40,7 +40,6 @@ impl Default for FitOptions {
 #[derive(Clone, Debug)]
 pub struct RaoKupperFit {
     pub coefficients: Vec<f64>,
-    pub coef_names: Vec<String>,
     pub std_errors: Vec<f64>,
     pub tie_parameter: f64,
     pub tie_parameter_se: f64,
@@ -277,11 +276,9 @@ pub fn fit(design: &RaoKupperDesign, options: &FitOptions) -> Result<RaoKupperFi
     let log_likelihood = log_prob_terms(design, &coefficients, delta, p)
         .into_iter()
         .sum();
-    let coef_names = design.items.iter().take(p).cloned().collect();
 
     Ok(RaoKupperFit {
         coefficients,
-        coef_names,
         std_errors,
         tie_parameter,
         tie_parameter_se,

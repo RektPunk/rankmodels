@@ -9,8 +9,6 @@ pub struct PyRaoKupperFit {
     #[pyo3(get)]
     coefficients: Vec<f64>,
     #[pyo3(get)]
-    coef_names: Vec<String>,
-    #[pyo3(get)]
     std_errors: Vec<f64>,
     #[pyo3(get)]
     tie_parameter: f64,
@@ -28,7 +26,6 @@ impl From<RaoKupperFit> for PyRaoKupperFit {
     fn from(model: RaoKupperFit) -> Self {
         Self {
             coefficients: model.coefficients,
-            coef_names: model.coef_names,
             std_errors: model.std_errors,
             tie_parameter: model.tie_parameter,
             tie_parameter_se: model.tie_parameter_se,

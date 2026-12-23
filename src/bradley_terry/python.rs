@@ -10,8 +10,6 @@ pub struct PyBradleyTerryFit {
     #[pyo3(get)]
     coefficients: Vec<f64>,
     #[pyo3(get)]
-    coef_names: Vec<String>,
-    #[pyo3(get)]
     std_errors: Vec<f64>,
     #[pyo3(get)]
     items: Vec<String>,
@@ -25,7 +23,6 @@ impl From<BradleyTerryFit> for PyBradleyTerryFit {
     fn from(model: BradleyTerryFit) -> Self {
         Self {
             coefficients: model.coefficients,
-            coef_names: model.coef_names,
             std_errors: model.std_errors,
             items: model.items,
             log_likelihood: model.log_likelihood,
