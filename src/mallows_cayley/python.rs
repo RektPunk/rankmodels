@@ -29,6 +29,7 @@ impl From<MallowsCayleyFit> for PyMallowsCayleyFit {
 }
 
 #[pyfunction]
+#[pyo3(signature = (rankings, weights))]
 pub fn mallows_cayley_fit(
     py: Python<'_>,
     rankings: Vec<Vec<String>>,
@@ -41,6 +42,7 @@ pub fn mallows_cayley_fit(
 }
 
 #[pyfunction]
+#[pyo3(signature = (rankings, center, phi))]
 pub fn mallows_cayley_log_prob(
     py: Python<'_>,
     rankings: Vec<Vec<String>>,
@@ -52,6 +54,7 @@ pub fn mallows_cayley_log_prob(
 }
 
 #[pyfunction]
+#[pyo3(signature = (center, phi, n_samples=1, seed=42))]
 pub fn mallows_cayley_sample(
     py: Python<'_>,
     center: Vec<String>,

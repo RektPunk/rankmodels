@@ -26,6 +26,7 @@ impl From<GeneralizedMallowsFit> for PyGeneralizedMallowsFit {
 }
 
 #[pyfunction]
+#[pyo3(signature = (rankings, weights))]
 pub fn generalized_mallows_fit(
     py: Python<'_>,
     rankings: Vec<Vec<String>>,
@@ -37,6 +38,7 @@ pub fn generalized_mallows_fit(
 }
 
 #[pyfunction]
+#[pyo3(signature = (rankings, center, phi))]
 pub fn generalized_mallows_log_prob(
     py: Python<'_>,
     rankings: Vec<Vec<String>>,
@@ -48,6 +50,7 @@ pub fn generalized_mallows_log_prob(
 }
 
 #[pyfunction]
+#[pyo3(signature = (center, phi, n_samples=1, seed=42))]
 pub fn generalized_mallows_sample(
     py: Python<'_>,
     center: Vec<String>,

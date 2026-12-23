@@ -32,6 +32,7 @@ impl From<MallowsBradleyTerryFit> for PyMallowsBradleyTerryFit {
 }
 
 #[pyfunction]
+#[pyo3(signature = (rankings, weights))]
 pub fn mallows_bradley_terry_fit(
     py: Python<'_>,
     rankings: Vec<Vec<String>>,

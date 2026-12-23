@@ -29,6 +29,7 @@ impl From<BabingtonSmithFit> for PyBabingtonSmithFit {
 }
 
 #[pyfunction]
+#[pyo3(signature = (rankings, weights))]
 pub fn babington_smith_fit(
     py: Python<'_>,
     rankings: Vec<Vec<String>>,

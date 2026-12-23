@@ -2,7 +2,6 @@ use crate::babington_smith::sampling::sample as sample_product;
 use crate::constants::{MIN_ITEMS, MIN_ITEMS_ERROR};
 
 /// Draw complete rankings from the normalized product of the fitted pairwise probabilities.
-/// This is the Mallows-Bradley-Terry distribution because the pairwise probabilities come from a common set of item abilities.
 pub fn sample(
     probabilities: &[Vec<f64>],
     items: &[String],

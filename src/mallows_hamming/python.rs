@@ -29,6 +29,7 @@ impl From<MallowsHammingFit> for PyMallowsHammingFit {
 }
 
 #[pyfunction]
+#[pyo3(signature = (rankings, weights))]
 pub fn mallows_hamming_fit(
     py: Python<'_>,
     rankings: Vec<Vec<String>>,
@@ -41,6 +42,7 @@ pub fn mallows_hamming_fit(
 }
 
 #[pyfunction]
+#[pyo3(signature = (rankings, center, phi))]
 pub fn mallows_hamming_log_prob(
     py: Python<'_>,
     rankings: Vec<Vec<String>>,
@@ -52,6 +54,7 @@ pub fn mallows_hamming_log_prob(
 }
 
 #[pyfunction]
+#[pyo3(signature = (center, phi, n_samples=1, seed=42))]
 pub fn mallows_hamming_sample(
     py: Python<'_>,
     center: Vec<String>,
