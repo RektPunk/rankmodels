@@ -2,6 +2,8 @@ from collections.abc import Sequence
 
 class BenterFit:
     @property
+    def items(self) -> list[str]: ...
+    @property
     def coefficients(self) -> list[float]: ...
     @property
     def coef_names(self) -> list[str]: ...
@@ -12,21 +14,19 @@ class BenterFit:
     @property
     def damping_se(self) -> list[float]: ...
     @property
-    def items(self) -> list[str]: ...
-    @property
     def log_likelihood(self) -> float: ...
     @property
     def converged(self) -> bool: ...
 
 class BradleyTerryFit:
     @property
+    def items(self) -> list[str]: ...
+    @property
     def coefficients(self) -> list[float]: ...
     @property
     def coef_names(self) -> list[str]: ...
     @property
     def std_errors(self) -> list[float]: ...
-    @property
-    def levels(self) -> list[str]: ...
     @property
     def log_likelihood(self) -> float: ...
     @property
@@ -34,6 +34,8 @@ class BradleyTerryFit:
 
 class DavidsonFit:
     @property
+    def items(self) -> list[str]: ...
+    @property
     def coefficients(self) -> list[float]: ...
     @property
     def coef_names(self) -> list[str]: ...
@@ -43,8 +45,6 @@ class DavidsonFit:
     def tie_parameter(self) -> float: ...
     @property
     def tie_parameter_se(self) -> float: ...
-    @property
-    def levels(self) -> list[str]: ...
     @property
     def log_likelihood(self) -> float: ...
     @property
@@ -52,6 +52,8 @@ class DavidsonFit:
 
 class RaoKupperFit:
     @property
+    def items(self) -> list[str]: ...
+    @property
     def coefficients(self) -> list[float]: ...
     @property
     def coef_names(self) -> list[str]: ...
@@ -62,21 +64,19 @@ class RaoKupperFit:
     @property
     def tie_parameter_se(self) -> float: ...
     @property
-    def levels(self) -> list[str]: ...
-    @property
     def log_likelihood(self) -> float: ...
     @property
     def converged(self) -> bool: ...
 
 class ThurstoneFit:
     @property
+    def items(self) -> list[str]: ...
+    @property
     def coefficients(self) -> list[float]: ...
     @property
     def coef_names(self) -> list[str]: ...
     @property
     def std_errors(self) -> list[float]: ...
-    @property
-    def levels(self) -> list[str]: ...
     @property
     def log_likelihood(self) -> float: ...
     @property
@@ -161,23 +161,23 @@ def bradley_terry_fit(
     right: Sequence[int],
     y: Sequence[float],
     weights: Sequence[float],
-    levels: Sequence[str],
+    items: Sequence[str],
     tol: float = 1e-10,
     max_iter: int = 100,
 ) -> BradleyTerryFit: ...
 def bradley_terry_predict(
-    coefficients: Sequence[float], left: Sequence[int], right: Sequence[int]
+    left: Sequence[int], right: Sequence[int], coefficients: Sequence[float]
 ) -> list[float]: ...
 def bradley_terry_log_prob(
-    coefficients: Sequence[float],
     left: Sequence[int],
     right: Sequence[int],
     y: Sequence[float],
     weights: Sequence[float],
+    coefficients: Sequence[float],
 ) -> list[float]: ...
 def bradley_terry_sample(
+    items: Sequence[str],
     abilities: Sequence[float],
-    levels: Sequence[str],
     n_samples: int = 1,
     seed: int = 42,
 ) -> list[list[str]]: ...
@@ -186,69 +186,69 @@ def davidson_fit(
     right: Sequence[int],
     outcome: Sequence[int],
     weights: Sequence[float],
-    levels: Sequence[str],
+    items: Sequence[str],
     tol: float = 1e-10,
     max_iter: int = 100,
 ) -> DavidsonFit: ...
 def davidson_predict(
-    coefficients: Sequence[float],
-    tie_parameter: float,
     left: Sequence[int],
     right: Sequence[int],
-) -> tuple[list[float], list[float], list[float]]: ...
-def davidson_log_prob(
     coefficients: Sequence[float],
     tie_parameter: float,
+) -> tuple[list[float], list[float], list[float]]: ...
+def davidson_log_prob(
     left: Sequence[int],
     right: Sequence[int],
     outcome: Sequence[int],
     weights: Sequence[float],
+    coefficients: Sequence[float],
+    tie_parameter: float,
 ) -> list[float]: ...
 def rao_kupper_fit(
     left: Sequence[int],
     right: Sequence[int],
     outcome: Sequence[int],
     weights: Sequence[float],
-    levels: Sequence[str],
+    items: Sequence[str],
     tol: float = 1e-10,
     max_iter: int = 100,
 ) -> RaoKupperFit: ...
 def rao_kupper_predict(
-    coefficients: Sequence[float],
-    tie_parameter: float,
     left: Sequence[int],
     right: Sequence[int],
-) -> tuple[list[float], list[float], list[float]]: ...
-def rao_kupper_log_prob(
     coefficients: Sequence[float],
     tie_parameter: float,
+) -> tuple[list[float], list[float], list[float]]: ...
+def rao_kupper_log_prob(
     left: Sequence[int],
     right: Sequence[int],
     outcome: Sequence[int],
     weights: Sequence[float],
+    coefficients: Sequence[float],
+    tie_parameter: float,
 ) -> list[float]: ...
 def thurstone_fit(
     left: Sequence[int],
     right: Sequence[int],
     y: Sequence[float],
     weights: Sequence[float],
-    levels: Sequence[str],
+    items: Sequence[str],
     tol: float = 1e-10,
     max_iter: int = 100,
 ) -> ThurstoneFit: ...
 def thurstone_predict(
-    coefficients: Sequence[float], left: Sequence[int], right: Sequence[int]
+    left: Sequence[int], right: Sequence[int], coefficients: Sequence[float]
 ) -> list[float]: ...
 def thurstone_log_prob(
-    coefficients: Sequence[float],
     left: Sequence[int],
     right: Sequence[int],
     y: Sequence[float],
     weights: Sequence[float],
+    coefficients: Sequence[float],
 ) -> list[float]: ...
 def thurstone_sample(
+    items: Sequence[str],
     abilities: Sequence[float],
-    levels: Sequence[str],
     n_samples: int = 1,
     seed: int = 42,
 ) -> list[list[str]]: ...
@@ -287,16 +287,16 @@ def benter_fit(
 ) -> BenterFit: ...
 def benter_log_prob(
     rankings: Sequence[Sequence[str]],
-    coefficients: Sequence[float],
     items: Sequence[str],
+    coefficients: Sequence[float],
     damping: Sequence[float],
 ) -> list[float]: ...
 def benter_predict(
-    coefficients: Sequence[float], left: Sequence[int], right: Sequence[int]
+    left: Sequence[int], right: Sequence[int], coefficients: Sequence[float]
 ) -> list[float]: ...
 def benter_sample(
-    coefficients: Sequence[float],
     items: Sequence[str],
+    coefficients: Sequence[float],
     damping: Sequence[float],
     n_samples: int = 1,
     seed: int = 42,
@@ -318,15 +318,15 @@ def plackett_luce_fit(
 ) -> PlackettLuceFit: ...
 def plackett_luce_log_prob(
     rankings: Sequence[Sequence[str]],
-    coefficients: Sequence[float],
     items: Sequence[str],
+    coefficients: Sequence[float],
 ) -> list[float]: ...
 def plackett_luce_predict(
-    coefficients: Sequence[float], left: Sequence[int], right: Sequence[int]
+    left: Sequence[int], right: Sequence[int], coefficients: Sequence[float]
 ) -> list[float]: ...
 def plackett_luce_sample(
-    coefficients: Sequence[float],
     items: Sequence[str],
+    coefficients: Sequence[float],
     n_samples: int = 1,
     seed: int = 42,
 ) -> list[list[str]]: ...

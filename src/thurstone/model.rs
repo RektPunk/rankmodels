@@ -13,7 +13,7 @@ pub struct ThurstoneDesign {
     pub right: Vec<usize>,
     pub y: Vec<f64>,
     pub weights: Vec<f64>,
-    pub levels: Vec<String>,
+    pub items: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -36,7 +36,7 @@ pub struct ThurstoneFit {
     pub coefficients: Vec<f64>,
     pub coef_names: Vec<String>,
     pub std_errors: Vec<f64>,
-    pub levels: Vec<String>,
+    pub items: Vec<String>,
     pub log_likelihood: f64,
     pub converged: bool,
 }
@@ -215,10 +215,10 @@ fn validate(design: &ThurstoneDesign) -> Result<(), String> {
     if n == 0 {
         return Err(MISSING_COMPARISONS.to_string());
     }
-    if design.levels.len() < MIN_ITEMS {
+    if design.items.len() < MIN_ITEMS {
         return Err(MIN_ITEMS_ERROR.to_string());
     }
-    validate_unique(&design.levels)?;
+    validate_unique(&design.items)?;
     if design.left.len() != n || design.right.len() != n || design.weights.len() != n {
         return Err(Y_WEIGHTS_LENGTH.to_string());
     }
@@ -227,7 +227,7 @@ fn validate(design: &ThurstoneDesign) -> Result<(), String> {
 
 pub fn fit(design: &ThurstoneDesign, options: &FitOptions) -> Result<ThurstoneFit, String> {
     validate(design)?;
-    let p = design.levels.len() - 1;
+    let p = design.items.len() - 1;
     let fit = fit_parameters(design, p, options.tol, options.max_iter)?;
     let log_likelihood = weighted_log_prob(
         &design.left,
@@ -238,13 +238,13 @@ pub fn fit(design: &ThurstoneDesign, options: &FitOptions) -> Result<ThurstoneFi
     )
     .into_iter()
     .sum();
-    let coef_names = design.levels.iter().take(p).cloned().collect();
+    let coef_names = design.items.iter().take(p).cloned().collect();
 
     Ok(ThurstoneFit {
         coefficients: fit.coefficients,
         coef_names,
         std_errors: fit.std_errors,
-        levels: design.levels.clone(),
+        items: design.items.clone(),
         log_likelihood,
         converged: fit.converged,
     })
@@ -268,7 +268,7 @@ fn validate_pairs(coefficients: &[f64], left: &[usize], right: &[usize]) -> Resu
     Ok(())
 }
 
-pub fn predict(coefficients: &[f64], left: &[usize], right: &[usize]) -> Result<Vec<f64>, String> {
+pub fn predict(left: &[usize], right: &[usize], coefficients: &[f64]) -> Result<Vec<f64>, String> {
     validate_pairs(coefficients, left, right)?;
     Ok(left
         .iter()
@@ -281,11 +281,11 @@ pub fn predict(coefficients: &[f64], left: &[usize], right: &[usize]) -> Result<
 }
 
 pub fn log_prob(
-    coefficients: &[f64],
     left: &[usize],
     right: &[usize],
     y: &[f64],
     weights: &[f64],
+    coefficients: &[f64],
 ) -> Result<Vec<f64>, String> {
     validate_pairs(coefficients, left, right)?;
     validate_response(y, weights, left.len())?;

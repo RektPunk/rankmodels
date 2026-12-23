@@ -102,14 +102,14 @@ class Benter(Model):
     def predict(self, comparisons: Sequence[Sequence[str]]) -> NDArray[np.float64]:
         """Return the stage-one probability that the first item beats the second."""
         left, right = self._pair_indices(comparisons)
-        return np.asarray(benter_predict(self._coefficients, left, right), dtype=float)
+        return np.asarray(benter_predict(left, right, self._coefficients), dtype=float)
 
     def log_prob(self, rankings: Sequence[Sequence[str]]) -> NDArray[np.float64]:
         """Return the log probability of each ranking."""
         self.check_fitted()
         rows = ranking_rows(rankings)
         return np.asarray(
-            benter_log_prob(rows, self._coefficients, self.items, self.damping),
+            benter_log_prob(rows, self.items, self._coefficients, self.damping),
             dtype=float,
         )
 
@@ -129,6 +129,6 @@ class Benter(Model):
         return [
             list(ranking)
             for ranking in benter_sample(
-                self._coefficients, self.items, self.damping, count, drawn_seed
+                self.items, self._coefficients, self.damping, count, drawn_seed
             )
         ]

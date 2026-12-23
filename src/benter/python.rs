@@ -55,40 +55,40 @@ pub fn benter_fit(
 }
 
 #[pyfunction]
-#[pyo3(signature = (rankings, coefficients, items, damping))]
+#[pyo3(signature = (rankings, items, coefficients, damping))]
 pub fn benter_log_prob(
     py: Python<'_>,
     rankings: Vec<Vec<String>>,
-    coefficients: Vec<f64>,
     items: Vec<String>,
+    coefficients: Vec<f64>,
     damping: Vec<f64>,
 ) -> PyResult<Vec<f64>> {
-    py.detach(move || log_prob(&rankings, &coefficients, &items, &damping))
+    py.detach(move || log_prob(&rankings, &items, &coefficients, &damping))
         .map_err(PyValueError::new_err)
 }
 
 #[pyfunction]
-#[pyo3(signature = (coefficients, left, right))]
+#[pyo3(signature = (left, right, coefficients))]
 pub fn benter_predict(
     py: Python<'_>,
-    coefficients: Vec<f64>,
     left: Vec<usize>,
     right: Vec<usize>,
+    coefficients: Vec<f64>,
 ) -> PyResult<Vec<f64>> {
-    py.detach(move || pairwise_probability(&coefficients, &left, &right))
+    py.detach(move || pairwise_probability(&left, &right, &coefficients))
         .map_err(PyValueError::new_err)
 }
 
 #[pyfunction]
-#[pyo3(signature = (coefficients, items, damping, n_samples=1, seed=42))]
+#[pyo3(signature = (items, coefficients, damping, n_samples=1, seed=42))]
 pub fn benter_sample(
     py: Python<'_>,
-    coefficients: Vec<f64>,
     items: Vec<String>,
+    coefficients: Vec<f64>,
     damping: Vec<f64>,
     n_samples: usize,
     seed: u64,
 ) -> PyResult<Vec<Vec<String>>> {
-    py.detach(move || sample(&coefficients, &items, &damping, n_samples, seed))
+    py.detach(move || sample(&items, &coefficients, &damping, n_samples, seed))
         .map_err(PyValueError::new_err)
 }

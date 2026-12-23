@@ -29,7 +29,7 @@ fn make_design(
         right: right.clone(),
         y: y.to_vec(),
         weights: weights.to_vec(),
-        levels: players,
+        items: players,
     };
     (design, left, right)
 }
@@ -48,13 +48,13 @@ fn fit_recovers_ability_order() {
     let weights = vec![1.0; rows.len()];
     let (design, left, right) = make_design(&rows, &y, &weights);
     let model = fit(&design, &FitOptions::default()).unwrap();
-    let terms = log_prob(&model.coefficients, &left, &right, &y, &weights).unwrap();
+    let terms = log_prob(&left, &right, &y, &weights, &model.coefficients).unwrap();
 
     assert!((terms.iter().sum::<f64>() - model.log_likelihood).abs() < 1e-8);
     assert!(model.coefficients[0] > model.coefficients[1]);
     assert!(model.coefficients[1] > 0.0);
     assert_eq!(model.coef_names, vec!["a", "b"]);
-    assert_eq!(model.levels[2], "c");
+    assert_eq!(model.items[2], "c");
     assert!(model.converged);
     assert!(model.log_likelihood.is_finite());
 }
@@ -86,8 +86,8 @@ fn predict_and_log_prob_match_normal_terms() {
     let (design, left, right) = make_design(&rows, &y, &weights);
     let model = fit(&design, &FitOptions::default()).unwrap();
 
-    let probabilities = predict(&model.coefficients, &left, &right).unwrap();
-    let terms = log_prob(&model.coefficients, &left, &right, &y, &weights).unwrap();
+    let probabilities = predict(&left, &right, &model.coefficients).unwrap();
+    let terms = log_prob(&left, &right, &y, &weights, &model.coefficients).unwrap();
     assert_eq!(probabilities.len(), 3);
     assert_eq!(terms.len(), 3);
     for (((&probability, &term), &observed), &weight) in
@@ -120,7 +120,7 @@ fn rejects_invalid_inputs() {
         right: Vec::new(),
         y: Vec::new(),
         weights: Vec::new(),
-        levels: vec!["a".to_string(), "b".to_string()],
+        items: vec!["a".to_string(), "b".to_string()],
     };
     assert!(fit(&empty, &FitOptions::default()).is_err());
 
@@ -142,16 +142,16 @@ fn rejects_invalid_inputs() {
         right: vec![1],
         y: vec![1.0],
         weights: vec![1.0],
-        levels: vec!["a".to_string(), "a".to_string()],
+        items: vec!["a".to_string(), "a".to_string()],
     };
     assert!(fit(&duplicate, &FitOptions::default()).is_err());
 
     let (design, left, right) = make_design(&rows, &[1.0], &[1.0]);
     let model = fit(&design, &FitOptions::default()).unwrap();
-    assert!(predict(&model.coefficients, &[0], &[0]).is_err());
-    assert!(log_prob(&model.coefficients, &left, &right, &[1.5], &[1.0]).is_err());
-    assert!(log_prob(&model.coefficients, &left, &right, &[1.0], &[-1.0]).is_err());
-    assert!(predict(&[f64::NAN], &left, &right).is_err());
+    assert!(predict(&[0], &[0], &model.coefficients).is_err());
+    assert!(log_prob(&left, &right, &[1.5], &[1.0], &model.coefficients).is_err());
+    assert!(log_prob(&left, &right, &[1.0], &[-1.0], &model.coefficients).is_err());
+    assert!(predict(&left, &right, &[f64::NAN]).is_err());
     assert!(
         fit(
             &design,
@@ -176,26 +176,26 @@ fn rejects_invalid_inputs() {
 
 #[test]
 fn sampling_is_reproducible_and_complete() {
-    let levels = vec!["a".to_string(), "b".to_string(), "c".to_string()];
+    let items = vec!["a".to_string(), "b".to_string(), "c".to_string()];
     let abilities = vec![2.0, 0.5, 0.0];
 
-    let first = sample(&abilities, &levels, 5, 42).unwrap();
-    let second = sample(&abilities, &levels, 5, 42).unwrap();
+    let first = sample(&items, &abilities, 5, 42).unwrap();
+    let second = sample(&items, &abilities, 5, 42).unwrap();
     assert_eq!(first, second);
 
     for ranking in &first {
-        assert_eq!(ranking.len(), levels.len());
+        assert_eq!(ranking.len(), items.len());
         let unique: BTreeSet<_> = ranking.iter().collect();
-        assert_eq!(unique.len(), levels.len());
+        assert_eq!(unique.len(), items.len());
     }
 }
 
 #[test]
 fn sampling_favours_stronger_player() {
-    let levels = vec!["a".to_string(), "b".to_string(), "c".to_string()];
+    let items = vec!["a".to_string(), "b".to_string(), "c".to_string()];
     let abilities = vec![2.0, 0.5, 0.0];
 
-    let rankings = sample(&abilities, &levels, 200, 7).unwrap();
+    let rankings = sample(&items, &abilities, 200, 7).unwrap();
     let a_wins = rankings.iter().filter(|ranking| ranking[0] == "a").count();
     let c_wins = rankings.iter().filter(|ranking| ranking[0] == "c").count();
     assert!(a_wins > c_wins);
@@ -203,10 +203,10 @@ fn sampling_favours_stronger_player() {
 
 #[test]
 fn sampling_matches_pairwise_probabilities() {
-    let levels = vec!["a".to_string(), "b".to_string(), "c".to_string()];
+    let items = vec!["a".to_string(), "b".to_string(), "c".to_string()];
     let abilities = vec![1.5, 0.0, -1.0];
     let n_samples = 20_000;
-    let rankings = sample(&abilities, &levels, n_samples, 11).unwrap();
+    let rankings = sample(&items, &abilities, n_samples, 11).unwrap();
 
     let frequency = |first: &str, second: &str| {
         let count = rankings
@@ -227,10 +227,10 @@ fn sampling_matches_pairwise_probabilities() {
 
 #[test]
 fn sampling_rejects_invalid_arguments() {
-    let levels = vec!["a".to_string(), "b".to_string()];
+    let items = vec!["a".to_string(), "b".to_string()];
 
-    assert!(sample(&[0.0], &levels, 1, 1).is_err());
-    assert!(sample(&[0.0, f64::NAN], &levels, 1, 1).is_err());
+    assert!(sample(&items, &[0.0], 1, 1).is_err());
+    assert!(sample(&items, &[0.0, f64::NAN], 1, 1).is_err());
     let duplicate = vec!["a".to_string(), "a".to_string()];
-    assert!(sample(&[0.0, 0.0], &duplicate, 1, 1).is_err());
+    assert!(sample(&duplicate, &[0.0, 0.0], 1, 1).is_err());
 }

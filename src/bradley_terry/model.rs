@@ -16,7 +16,7 @@ pub struct BtDesign {
     pub right: Vec<usize>,
     pub y: Vec<f64>,
     pub weights: Vec<f64>,
-    pub levels: Vec<String>,
+    pub items: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -39,7 +39,7 @@ pub struct BradleyTerryFit {
     pub coefficients: Vec<f64>,
     pub coef_names: Vec<String>,
     pub std_errors: Vec<f64>,
-    pub levels: Vec<String>,
+    pub items: Vec<String>,
     pub log_likelihood: f64,
     pub converged: bool,
 }
@@ -232,11 +232,11 @@ fn validate(design: &BtDesign) -> Result<(), String> {
     if n == 0 {
         return Err(MISSING_COMPARISONS.to_string());
     }
-    if design.levels.len() < 2 {
+    if design.items.len() < 2 {
         return Err(MIN_ITEMS_ERROR.to_string());
     }
-    validate_unique(&design.levels)?;
-    let p = design.levels.len() - 1;
+    validate_unique(&design.items)?;
+    let p = design.items.len() - 1;
     if design.left.len() != n || design.right.len() != n || design.weights.len() != n {
         return Err(DESIGN_RESPONSE_LENGTH.to_string());
     }
@@ -261,7 +261,7 @@ fn validate(design: &BtDesign) -> Result<(), String> {
 
 pub fn fit(design: &BtDesign, options: &FitOptions) -> Result<BradleyTerryFit, String> {
     validate(design)?;
-    let p = design.levels.len() - 1;
+    let p = design.items.len() - 1;
     let pairs = PairDesign {
         left: design.left.clone(),
         right: design.right.clone(),
@@ -279,13 +279,13 @@ pub fn fit(design: &BtDesign, options: &FitOptions) -> Result<BradleyTerryFit, S
         &fit.coefficients,
     );
     let log_likelihood = terms.into_iter().sum();
-    let coef_names = design.levels.iter().take(p).cloned().collect();
+    let coef_names = design.items.iter().take(p).cloned().collect();
 
     Ok(BradleyTerryFit {
         coefficients: fit.coefficients,
         coef_names,
         std_errors: fit.std_errors,
-        levels: design.levels.clone(),
+        items: design.items.clone(),
         log_likelihood,
         converged: fit.converged,
     })
@@ -309,7 +309,7 @@ fn validate_pairs(coefficients: &[f64], left: &[usize], right: &[usize]) -> Resu
     Ok(())
 }
 
-pub fn predict(coefficients: &[f64], left: &[usize], right: &[usize]) -> Result<Vec<f64>, String> {
+pub fn predict(left: &[usize], right: &[usize], coefficients: &[f64]) -> Result<Vec<f64>, String> {
     validate_pairs(coefficients, left, right)?;
     Ok(left
         .iter()
@@ -319,11 +319,11 @@ pub fn predict(coefficients: &[f64], left: &[usize], right: &[usize]) -> Result<
 }
 
 pub fn log_prob(
-    coefficients: &[f64],
     left: &[usize],
     right: &[usize],
     y: &[f64],
     weights: &[f64],
+    coefficients: &[f64],
 ) -> Result<Vec<f64>, String> {
     validate_pairs(coefficients, left, right)?;
     validate_response(y, weights, left.len())?;

@@ -1,8 +1,8 @@
 use crate::constants::{MIN_ITEMS, MIN_ITEMS_ERROR};
 
 pub fn sample(
-    coefficients: &[f64],
     items: &[String],
+    coefficients: &[f64],
     n_samples: usize,
     seed: u64,
 ) -> Result<Vec<Vec<String>>, String> {
@@ -13,5 +13,5 @@ pub fn sample(
     if abilities.len() == items.len().saturating_sub(1) {
         abilities.push(0.0);
     }
-    crate::bradley_terry::sampling::sample(&abilities, items, n_samples, seed)
+    crate::bradley_terry::sampling::sample(items, &abilities, n_samples, seed)
 }

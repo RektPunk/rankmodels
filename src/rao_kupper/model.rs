@@ -19,7 +19,7 @@ pub struct RaoKupperDesign {
     pub right: Vec<usize>,
     pub outcome: Vec<i32>,
     pub weights: Vec<f64>,
-    pub levels: Vec<String>,
+    pub items: Vec<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -44,7 +44,7 @@ pub struct RaoKupperFit {
     pub std_errors: Vec<f64>,
     pub tie_parameter: f64,
     pub tie_parameter_se: f64,
-    pub levels: Vec<String>,
+    pub items: Vec<String>,
     pub log_likelihood: f64,
     pub converged: bool,
 }
@@ -233,11 +233,11 @@ fn validate(design: &RaoKupperDesign) -> Result<(), String> {
     if n == 0 {
         return Err(MISSING_COMPARISONS.to_string());
     }
-    if design.levels.len() < 2 {
+    if design.items.len() < 2 {
         return Err(MIN_ITEMS_ERROR.to_string());
     }
-    validate_unique(&design.levels)?;
-    let p = design.levels.len() - 1;
+    validate_unique(&design.items)?;
+    let p = design.items.len() - 1;
     validate_response(&design.outcome, &design.weights, n)?;
     if design.left.len() != n || design.right.len() != n {
         return Err(OUTCOME_WEIGHTS_LENGTH.to_string());
@@ -270,14 +270,14 @@ pub fn fit(design: &RaoKupperDesign, options: &FitOptions) -> Result<RaoKupperFi
         return Err(MAX_ITER_ERROR.to_string());
     }
 
-    let p = design.levels.len() - 1;
+    let p = design.items.len() - 1;
     let (coefficients, delta, std_errors, tie_parameter_se, converged) =
         fit_parameters(design, p, options.tol, options.max_iter)?;
     let tie_parameter = delta.exp();
     let log_likelihood = log_prob_terms(design, &coefficients, delta, p)
         .into_iter()
         .sum();
-    let coef_names = design.levels.iter().take(p).cloned().collect();
+    let coef_names = design.items.iter().take(p).cloned().collect();
 
     Ok(RaoKupperFit {
         coefficients,
@@ -285,7 +285,7 @@ pub fn fit(design: &RaoKupperDesign, options: &FitOptions) -> Result<RaoKupperFi
         std_errors,
         tie_parameter,
         tie_parameter_se,
-        levels: design.levels.clone(),
+        items: design.items.clone(),
         log_likelihood,
         converged,
     })
@@ -310,10 +310,10 @@ fn validate_pairs(coefficients: &[f64], left: &[usize], right: &[usize]) -> Resu
 }
 
 pub fn predict(
-    coefficients: &[f64],
-    tie_parameter: f64,
     left: &[usize],
     right: &[usize],
+    coefficients: &[f64],
+    tie_parameter: f64,
 ) -> Result<Probabilities, String> {
     validate_pairs(coefficients, left, right)?;
     validate_tie(tie_parameter)?;
@@ -335,12 +335,12 @@ pub fn predict(
 }
 
 pub fn log_prob(
-    coefficients: &[f64],
-    tie_parameter: f64,
     left: &[usize],
     right: &[usize],
     outcome: &[i32],
     weights: &[f64],
+    coefficients: &[f64],
+    tie_parameter: f64,
 ) -> Result<Vec<f64>, String> {
     validate_pairs(coefficients, left, right)?;
     validate_tie(tie_parameter)?;

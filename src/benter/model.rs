@@ -305,8 +305,8 @@ pub(crate) fn validate_fitted(
 
 pub fn log_prob(
     rankings: &[Vec<String>],
-    coefficients: &[f64],
     items: &[String],
+    coefficients: &[f64],
     damping: &[f64],
 ) -> Result<Vec<f64>, String> {
     validate_fitted(coefficients, items, damping)?;
@@ -336,9 +336,9 @@ pub fn log_prob(
 }
 
 pub fn pairwise_probability(
-    coefficients: &[f64],
     left: &[usize],
     right: &[usize],
+    coefficients: &[f64],
 ) -> Result<Vec<f64>, String> {
     validate_coefficients(coefficients)?;
     if left.len() != right.len() {

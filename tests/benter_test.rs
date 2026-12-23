@@ -68,7 +68,7 @@ fn log_prob_matches_manual_benter_formula() {
     let stage_two = 0.5_f64.exp() / (0.5_f64.exp() + 1.0);
     let expected = stage_one.ln() + stage_two.ln();
 
-    let actual = log_prob(&data, &coefficients, &items, &damping).unwrap();
+    let actual = log_prob(&data, &items, &coefficients, &damping).unwrap();
     assert!((actual[0] - expected).abs() < 1e-12);
 }
 
@@ -79,8 +79,8 @@ fn all_ones_damping_matches_plackett_luce() {
     let damping = vec![1.0, 1.0];
     let data = rankings();
 
-    let benter = log_prob(&data, &coefficients, &items, &damping).unwrap();
-    let plackett_luce = plackett_luce_log_prob(&data, &coefficients, &items).unwrap();
+    let benter = log_prob(&data, &items, &coefficients, &damping).unwrap();
+    let plackett_luce = plackett_luce_log_prob(&data, &items, &coefficients).unwrap();
     for (left, right) in benter.iter().zip(plackett_luce) {
         assert!((left - right).abs() < 1e-12);
     }
@@ -90,7 +90,7 @@ fn all_ones_damping_matches_plackett_luce() {
 fn log_prob_sums_to_log_likelihood() {
     let data = rankings();
     let fitted = fit(&data, &vec![1.0; data.len()], 1e-10, 100).unwrap();
-    let total: f64 = log_prob(&data, &fitted.coefficients, &fitted.items, &fitted.damping)
+    let total: f64 = log_prob(&data, &fitted.items, &fitted.coefficients, &fitted.damping)
         .unwrap()
         .iter()
         .sum();
@@ -111,7 +111,7 @@ fn normalizer_sums_to_one() {
     let mut all = Vec::new();
     permutations(&mut items.clone(), 0, &mut all);
 
-    let total: f64 = log_prob(&all, &coefficients, &items, &damping)
+    let total: f64 = log_prob(&all, &items, &coefficients, &damping)
         .unwrap()
         .iter()
         .map(|value| value.exp())
@@ -127,11 +127,11 @@ fn partial_rankings_are_supported() {
 
     assert_eq!(fitted.items, vec!["a", "b", "c"]);
     assert!(fitted.damping.iter().all(|value| *value <= 1.0));
-    let terms = log_prob(&data, &fitted.coefficients, &fitted.items, &fitted.damping).unwrap();
+    let terms = log_prob(&data, &fitted.items, &fitted.coefficients, &fitted.damping).unwrap();
     assert!(terms.iter().all(|value| value.is_finite()));
     assert!((terms.iter().sum::<f64>() - fitted.log_likelihood).abs() < 1e-8);
 
-    for ranking in sample(&fitted.coefficients, &fitted.items, &fitted.damping, 5, 42).unwrap() {
+    for ranking in sample(&fitted.items, &fitted.coefficients, &fitted.damping, 5, 42).unwrap() {
         assert_eq!(ranking.len(), 3);
         assert_eq!(ranking.iter().collect::<HashSet<_>>().len(), 3);
     }
@@ -142,11 +142,11 @@ fn predict_pairwise_probability() {
     let data = rankings();
     let fitted = fit(&data, &vec![1.0; data.len()], 1e-10, 100).unwrap();
 
-    let probabilities = pairwise_probability(&fitted.coefficients, &[0, 2], &[1, 0]).unwrap();
+    let probabilities = pairwise_probability(&[0, 2], &[1, 0], &fitted.coefficients).unwrap();
     assert!(probabilities[0] > 0.5);
     assert!(probabilities[1] < 0.5);
 
-    let reverse = pairwise_probability(&fitted.coefficients, &[1], &[0]).unwrap();
+    let reverse = pairwise_probability(&[1], &[0], &fitted.coefficients).unwrap();
     assert!((probabilities[0] + reverse[0] - 1.0).abs() < 1e-12);
 }
 
@@ -156,8 +156,8 @@ fn sampling_is_reproducible_and_complete() {
     let coefficients = vec![1.0, -0.5];
     let damping = vec![1.0, 0.5];
 
-    let first = sample(&coefficients, &items, &damping, 20, 42).unwrap();
-    let second = sample(&coefficients, &items, &damping, 20, 42).unwrap();
+    let first = sample(&items, &coefficients, &damping, 20, 42).unwrap();
+    let second = sample(&items, &coefficients, &damping, 20, 42).unwrap();
 
     assert_eq!(first, second);
     assert_eq!(first.len(), 20);
@@ -174,13 +174,13 @@ fn sampling_distribution_matches_log_prob() {
     let mut all = Vec::new();
     permutations(&mut items.clone(), 0, &mut all);
 
-    let draws = sample(&coefficients, &items, &damping, 60_000, 11).unwrap();
+    let draws = sample(&items, &coefficients, &damping, 60_000, 11).unwrap();
     let mut counts = vec![0_u64; all.len()];
     for draw in draws {
         let index = all.iter().position(|ranking| ranking == &draw).unwrap();
         counts[index] += 1;
     }
-    let probabilities = log_prob(&all, &coefficients, &items, &damping).unwrap();
+    let probabilities = log_prob(&all, &items, &coefficients, &damping).unwrap();
     for (count, log_probability) in counts.iter().zip(probabilities) {
         let expected = log_probability.exp();
         let observed = *count as f64 / 60_000.0;
@@ -197,7 +197,7 @@ fn sampling_favours_stronger_item() {
     let coefficients = vec![2.0];
     let damping = vec![1.0];
 
-    let draws = sample(&coefficients, &items, &damping, 300, 7).unwrap();
+    let draws = sample(&items, &coefficients, &damping, 300, 7).unwrap();
     let first_count = draws.iter().filter(|ranking| ranking[0] == "a").count();
     assert!(first_count > 250);
 }
@@ -212,7 +212,7 @@ fn fit_recovers_damping_from_sampled_data() {
     ];
     let coefficients = vec![1.2, 0.4, -0.5];
     let damping = vec![1.0, 0.5, 0.3];
-    let data = sample(&coefficients, &items, &damping, 6000, 27).unwrap();
+    let data = sample(&items, &coefficients, &damping, 6000, 27).unwrap();
     let fitted = fit(&data, &vec![1.0; data.len()], 1e-10, 100).unwrap();
 
     assert_eq!(fitted.damping[0], 1.0);
@@ -238,11 +238,11 @@ fn validation_errors() {
     assert!(fit(&rankings(), &vec![1.0; rankings().len()], 0.0, 100).is_err());
     assert!(fit(&rankings(), &vec![1.0; rankings().len()], 1e-10, 0).is_err());
 
-    assert!(log_prob(&rows(&[&["a", "z"]]), &coefficients, &items, &damping).is_err());
-    assert!(log_prob(&rankings(), &[1.0], &items, &damping).is_err());
-    assert!(log_prob(&rankings(), &coefficients, &items, &[1.0]).is_err());
-    assert!(log_prob(&rankings(), &coefficients, &items, &[1.0, 1.1]).is_err());
-    assert!(log_prob(&rankings(), &coefficients, &items, &[0.5, 0.5]).is_err());
-    assert!(log_prob(&rankings(), &[f64::NAN, -0.5], &items, &damping).is_err());
-    assert!(log_prob(&rankings(), &coefficients, &items, &[1.0, f64::NAN]).is_err());
+    assert!(log_prob(&rows(&[&["a", "z"]]), &items, &coefficients, &damping).is_err());
+    assert!(log_prob(&rankings(), &items, &[1.0], &damping).is_err());
+    assert!(log_prob(&rankings(), &items, &coefficients, &[1.0]).is_err());
+    assert!(log_prob(&rankings(), &items, &coefficients, &[1.0, 1.1]).is_err());
+    assert!(log_prob(&rankings(), &items, &coefficients, &[0.5, 0.5]).is_err());
+    assert!(log_prob(&rankings(), &items, &[f64::NAN, -0.5], &damping).is_err());
+    assert!(log_prob(&rankings(), &items, &coefficients, &[1.0, f64::NAN]).is_err());
 }

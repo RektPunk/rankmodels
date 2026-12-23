@@ -62,7 +62,7 @@ def pair_rows(comparisons: Sequence[Sequence[str]]) -> list[Pair]:
     return rows
 
 
-def pair_levels(rows: Sequence[Pair]) -> list[str]:
+def pair_items(rows: Sequence[Pair]) -> list[str]:
     return sorted({name for pair in rows for name in pair})
 
 

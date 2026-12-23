@@ -16,7 +16,7 @@ from .utils import (
     abilities_from_coefficients,
     mean_log_prob,
     pair_columns,
-    pair_levels,
+    pair_items,
     pair_rows,
     prior_weights,
     sample_args,
@@ -32,11 +32,11 @@ class BradleyTerry(ComparisonModel):
     ) -> Self:
         """Estimate player abilities from ``(first, second)`` comparisons."""
         rows = pair_rows(comparisons)
-        levels = pair_levels(rows)
+        items = pair_items(rows)
         outcomes = self.float_outcomes(y, len(rows))
         observation_weights = prior_weights(weights, len(rows))
 
-        coef_names = levels[:-1]
+        coef_names = items[:-1]
         positions = {name: index for index, name in enumerate(coef_names)}
         left, right = pair_columns(rows, positions)
         result = bradley_terry_fit(
@@ -44,7 +44,7 @@ class BradleyTerry(ComparisonModel):
             right=right,
             y=outcomes,
             weights=observation_weights,
-            levels=levels,
+            items=items,
             tol=self._tol,
             max_iter=self._max_iter,
         )
@@ -59,11 +59,11 @@ class BradleyTerry(ComparisonModel):
             result.coef_names,
             result.coefficients,
             result.std_errors,
-            result.levels,
+            result.items,
         )
         self.log_likelihood = float(result.log_likelihood)
         self.converged = bool(result.converged)
-        self.n_items = len(levels)
+        self.n_items = len(items)
         self.n_rankings = len(rows)
         self._fitted = True
         return self
@@ -82,7 +82,7 @@ class BradleyTerry(ComparisonModel):
         """Return the fitted probability that the first player wins."""
         left, right = self._pair_indices(comparisons)
         return np.asarray(
-            bradley_terry_predict(self._coefficients, left, right), dtype=float
+            bradley_terry_predict(left, right, self._coefficients), dtype=float
         )
 
     def log_prob(
@@ -97,7 +97,7 @@ class BradleyTerry(ComparisonModel):
         observation_weights = prior_weights(weights, len(left))
         return np.asarray(
             bradley_terry_log_prob(
-                self._coefficients, left, right, outcomes, observation_weights
+                left, right, outcomes, observation_weights, self._coefficients
             ),
             dtype=float,
         )
@@ -121,8 +121,8 @@ class BradleyTerry(ComparisonModel):
         self.check_fitted()
         count, drawn_seed = sample_args(n_samples, seed)
         abilities = list(self.abilities.values())
-        levels = list(self.abilities)
+        items = list(self.abilities)
         return [
             list(ranking)
-            for ranking in bradley_terry_sample(abilities, levels, count, drawn_seed)
+            for ranking in bradley_terry_sample(items, abilities, count, drawn_seed)
         ]

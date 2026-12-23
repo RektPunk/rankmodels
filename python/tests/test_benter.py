@@ -138,8 +138,8 @@ def test_all_ones_damping_matches_plackett_luce():
     items = ["a", "b", "c"]
     coefficients = [1.0, -0.5]
 
-    benter = benter_log_prob(_rankings(), coefficients, items, [1.0, 1.0])
-    plackett_luce = plackett_luce_log_prob(_rankings(), coefficients, items)
+    benter = benter_log_prob(_rankings(), items, coefficients, [1.0, 1.0])
+    plackett_luce = plackett_luce_log_prob(_rankings(), items, coefficients)
     np.testing.assert_allclose(benter, plackett_luce, atol=1e-12)
 
 
@@ -147,7 +147,7 @@ def test_fit_recovers_damping_from_sampled_data():
     items = ["a", "b", "c", "d"]
     coefficients = [1.2, 0.4, -0.5]
     damping = [1.0, 0.5, 0.3]
-    rankings = benter_sample(coefficients, items, damping, 6000, 27)
+    rankings = benter_sample(items, coefficients, damping, 6000, 27)
 
     model = Benter().fit(rankings)
 

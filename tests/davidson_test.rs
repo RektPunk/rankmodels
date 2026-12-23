@@ -28,7 +28,7 @@ fn make_design(
         right: right.clone(),
         outcome: outcome.to_vec(),
         weights: weights.to_vec(),
-        levels: players,
+        items: players,
     };
     (design, left, right)
 }
@@ -80,7 +80,7 @@ fn fit_recovers_abilities_and_tie_parameter() {
     assert!((model.tie_parameter - tie_parameter).abs() < 1e-3);
     assert!(model.tie_parameter_se > 0.0 && model.tie_parameter_se.is_finite());
     assert_eq!(model.coef_names, vec!["a", "b"]);
-    assert_eq!(model.levels, vec!["a", "b", "c"]);
+    assert_eq!(model.items, vec!["a", "b", "c"]);
     assert!(model.log_likelihood.is_finite());
 }
 
@@ -96,17 +96,17 @@ fn predict_probabilities_are_ordered_and_sum_to_one() {
     let model = fit(&design, &FitOptions::default()).unwrap();
 
     let (first, tie, second) =
-        predict(&model.coefficients, model.tie_parameter, &left, &right).unwrap();
+        predict(&left, &right, &model.coefficients, model.tie_parameter).unwrap();
     for ((&first, &tie), &second) in first.iter().zip(&tie).zip(&second) {
         assert!(first > 0.0 && tie > 0.0 && second > 0.0);
         assert!((first + tie + second - 1.0).abs() < 1e-12);
     }
 
-    let probability = predict(&model.coefficients, model.tie_parameter, &[0], &[2]).unwrap();
+    let probability = predict(&[0], &[2], &model.coefficients, model.tie_parameter).unwrap();
     assert_eq!(probability.0.len(), 1);
     assert!(probability.0[0] > probability.2[0]);
 
-    let reversed = predict(&model.coefficients, model.tie_parameter, &[2], &[0]).unwrap();
+    let reversed = predict(&[2], &[0], &model.coefficients, model.tie_parameter).unwrap();
     assert!((reversed.0[0] - probability.2[0]).abs() < 1e-12);
     assert!((reversed.2[0] - probability.0[0]).abs() < 1e-12);
     assert!((reversed.1[0] - probability.1[0]).abs() < 1e-12);
@@ -114,15 +114,15 @@ fn predict_probabilities_are_ordered_and_sum_to_one() {
 
 #[test]
 fn predict_matches_davidson_probabilities() {
-    let (first, tie, second) = predict(&[0.0], 1.0, &[0], &[1]).unwrap();
+    let (first, tie, second) = predict(&[0], &[1], &[0.0], 1.0).unwrap();
     assert!((first[0] - 1.0 / 3.0).abs() < 1e-12);
     assert!((tie[0] - 1.0 / 3.0).abs() < 1e-12);
     assert!((second[0] - 1.0 / 3.0).abs() < 1e-12);
 
-    let (_, more_ties, _) = predict(&[0.0], 2.0, &[0], &[1]).unwrap();
+    let (_, more_ties, _) = predict(&[0], &[1], &[0.0], 2.0).unwrap();
     assert!(more_ties[0] > tie[0]);
 
-    let (strong, _, weak) = predict(&[1.0], 0.5, &[0], &[1]).unwrap();
+    let (strong, _, weak) = predict(&[0], &[1], &[1.0], 0.5).unwrap();
     assert!(strong[0] > weak[0]);
 }
 
@@ -135,14 +135,14 @@ fn log_prob_matches_predicted_categories() {
     let model = fit(&design, &FitOptions::default()).unwrap();
 
     let (first, tie, second) =
-        predict(&model.coefficients, model.tie_parameter, &left, &right).unwrap();
+        predict(&left, &right, &model.coefficients, model.tie_parameter).unwrap();
     let terms = log_prob(
-        &model.coefficients,
-        model.tie_parameter,
         &left,
         &right,
         &outcome,
         &weights,
+        &model.coefficients,
+        model.tie_parameter,
     )
     .unwrap();
     assert!((terms.iter().sum::<f64>() - model.log_likelihood).abs() < 1e-8);
@@ -220,7 +220,7 @@ fn rejects_invalid_inputs() {
         right: Vec::new(),
         outcome: Vec::new(),
         weights: Vec::new(),
-        levels: vec!["a".to_string(), "b".to_string()],
+        items: vec!["a".to_string(), "b".to_string()],
     };
     assert!(fit(&empty, &FitOptions::default()).is_err());
 
@@ -246,38 +246,38 @@ fn rejects_invalid_inputs() {
         right: vec![1],
         outcome: vec![1],
         weights: vec![1.0],
-        levels: vec!["a".to_string(), "a".to_string()],
+        items: vec!["a".to_string(), "a".to_string()],
     };
     assert!(fit(&duplicate, &FitOptions::default()).is_err());
 
     let (design, left, right) = make_design(&rows, &[1], &[1.0]);
     let model = fit(&design, &FitOptions::default()).unwrap();
-    assert!(predict(&model.coefficients, model.tie_parameter, &[0], &[0]).is_err());
-    assert!(predict(&model.coefficients, 0.0, &left, &right).is_err());
-    assert!(predict(&model.coefficients, f64::NAN, &left, &right).is_err());
+    assert!(predict(&[0], &[0], &model.coefficients, model.tie_parameter).is_err());
+    assert!(predict(&left, &right, &model.coefficients, 0.0).is_err());
+    assert!(predict(&left, &right, &model.coefficients, f64::NAN).is_err());
     assert!(
         log_prob(
-            &model.coefficients,
-            model.tie_parameter,
             &left,
             &right,
             &[2],
-            &[1.0]
+            &[1.0],
+            &model.coefficients,
+            model.tie_parameter
         )
         .is_err()
     );
     assert!(
         log_prob(
-            &model.coefficients,
-            model.tie_parameter,
             &left,
             &right,
             &[1],
-            &[-1.0]
+            &[-1.0],
+            &model.coefficients,
+            model.tie_parameter
         )
         .is_err()
     );
-    assert!(predict(&[f64::NAN], model.tie_parameter, &left, &right).is_err());
+    assert!(predict(&left, &right, &[f64::NAN], model.tie_parameter).is_err());
     assert!(
         fit(
             &design,

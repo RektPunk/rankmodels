@@ -10,7 +10,7 @@ from .utils import (
     abilities_from_coefficients,
     mean_log_prob,
     pair_columns,
-    pair_levels,
+    pair_items,
     pair_rows,
     prior_weights,
 )
@@ -25,11 +25,11 @@ class RaoKupper(TieComparisonModel):
     ) -> Self:
         """Estimate player abilities and the tie parameter from comparisons."""
         rows = pair_rows(comparisons)
-        levels = pair_levels(rows)
+        items = pair_items(rows)
         outcomes = self.int_outcomes(outcome, len(rows))
         observation_weights = prior_weights(weights, len(rows))
 
-        coef_names = levels[:-1]
+        coef_names = items[:-1]
         positions = {name: index for index, name in enumerate(coef_names)}
         left, right = pair_columns(rows, positions)
         result = rao_kupper_fit(
@@ -37,7 +37,7 @@ class RaoKupper(TieComparisonModel):
             right=right,
             outcome=outcomes,
             weights=observation_weights,
-            levels=levels,
+            items=items,
             tol=self._tol,
             max_iter=self._max_iter,
         )
@@ -52,13 +52,13 @@ class RaoKupper(TieComparisonModel):
             result.coef_names,
             result.coefficients,
             result.std_errors,
-            result.levels,
+            result.items,
         )
         self.tie_parameter = float(result.tie_parameter)
         self.tie_parameter_se = float(result.tie_parameter_se)
         self.log_likelihood = float(result.log_likelihood)
         self.converged = bool(result.converged)
-        self.n_items = len(levels)
+        self.n_items = len(items)
         self.n_rankings = len(rows)
         self._fitted = True
         return self
@@ -77,7 +77,7 @@ class RaoKupper(TieComparisonModel):
         """Return fitted probabilities for first, tie, and second."""
         left, right = self._pair_indices(comparisons)
         first, tie, second = rao_kupper_predict(
-            self._coefficients, self.tie_parameter, left, right
+            left, right, self._coefficients, self.tie_parameter
         )
         return np.column_stack([first, tie, second])
 
@@ -93,12 +93,12 @@ class RaoKupper(TieComparisonModel):
         observation_weights = prior_weights(weights, len(left))
         return np.asarray(
             rao_kupper_log_prob(
-                self._coefficients,
-                self.tie_parameter,
                 left,
                 right,
                 outcomes,
                 observation_weights,
+                self._coefficients,
+                self.tie_parameter,
             ),
             dtype=float,
         )

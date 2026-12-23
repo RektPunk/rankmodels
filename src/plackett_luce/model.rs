@@ -221,8 +221,8 @@ fn validate_fitted(coefficients: &[f64], items: &[String]) -> Result<(), String>
 
 pub fn log_prob(
     rankings: &[Vec<String>],
-    coefficients: &[f64],
     items: &[String],
+    coefficients: &[f64],
 ) -> Result<Vec<f64>, String> {
     validate_fitted(coefficients, items)?;
     let encoded = encode_partial_against(rankings, items)?;
@@ -246,9 +246,9 @@ pub fn log_prob(
 }
 
 pub fn pairwise_probability(
-    coefficients: &[f64],
     left: &[usize],
     right: &[usize],
+    coefficients: &[f64],
 ) -> Result<Vec<f64>, String> {
     validate_coefficients(coefficients)?;
     if left.len() != right.len() {

@@ -1,6 +1,6 @@
 use rand::{RngExt, SeedableRng, rngs::StdRng};
 
-use crate::constants::{FINITE_ABILITIES, MATCH_ABILITY_LEVELS, MIN_ITEMS, MIN_ITEMS_ERROR};
+use crate::constants::{FINITE_ABILITIES, MATCH_ABILITY_ITEMS, MIN_ITEMS, MIN_ITEMS_ERROR};
 use crate::ranking::validate_unique;
 
 /// Standard normal draw by the Box-Muller transform.
@@ -10,10 +10,10 @@ fn standard_normal(rng: &mut StdRng) -> f64 {
     radius * angle.cos()
 }
 
-fn sample_one(abilities: &[f64], levels: &[String], rng: &mut StdRng) -> Vec<String> {
+fn sample_one(abilities: &[f64], items: &[String], rng: &mut StdRng) -> Vec<String> {
     // `predict` uses `Phi(ability_i - ability_j)`, so the latent utilities need
     // difference variance one: each item gets `ability + N(0, 1 / 2)`.
-    let mut utilities: Vec<(f64, &String)> = levels
+    let mut utilities: Vec<(f64, &String)> = items
         .iter()
         .zip(abilities)
         .map(|(level, &ability)| {
@@ -32,25 +32,25 @@ fn sample_one(abilities: &[f64], levels: &[String], rng: &mut StdRng) -> Vec<Str
 
 /// Draw complete rankings whose pairwise probabilities follow the fitted abilities.
 pub fn sample(
+    items: &[String],
     abilities: &[f64],
-    levels: &[String],
     n_samples: usize,
     seed: u64,
 ) -> Result<Vec<Vec<String>>, String> {
-    if levels.len() < MIN_ITEMS {
+    if items.len() < MIN_ITEMS {
         return Err(MIN_ITEMS_ERROR.to_string());
     }
-    if abilities.len() != levels.len() {
-        return Err(MATCH_ABILITY_LEVELS.to_string());
+    if abilities.len() != items.len() {
+        return Err(MATCH_ABILITY_ITEMS.to_string());
     }
     if abilities.iter().any(|value| !value.is_finite()) {
         return Err(FINITE_ABILITIES.to_string());
     }
 
-    validate_unique(levels)?;
+    validate_unique(items)?;
 
     let mut rng = StdRng::seed_from_u64(seed);
     Ok((0..n_samples)
-        .map(|_| sample_one(abilities, levels, &mut rng))
+        .map(|_| sample_one(abilities, items, &mut rng))
         .collect())
 }

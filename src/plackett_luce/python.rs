@@ -49,38 +49,38 @@ pub fn plackett_luce_fit(
 }
 
 #[pyfunction]
-#[pyo3(signature = (rankings, coefficients, items))]
+#[pyo3(signature = (rankings, items, coefficients))]
 pub fn plackett_luce_log_prob(
     py: Python<'_>,
     rankings: Vec<Vec<String>>,
-    coefficients: Vec<f64>,
     items: Vec<String>,
+    coefficients: Vec<f64>,
 ) -> PyResult<Vec<f64>> {
-    py.detach(move || log_prob(&rankings, &coefficients, &items))
+    py.detach(move || log_prob(&rankings, &items, &coefficients))
         .map_err(PyValueError::new_err)
 }
 
 #[pyfunction]
-#[pyo3(signature = (coefficients, left, right))]
+#[pyo3(signature = (left, right, coefficients))]
 pub fn plackett_luce_predict(
     py: Python<'_>,
-    coefficients: Vec<f64>,
     left: Vec<usize>,
     right: Vec<usize>,
+    coefficients: Vec<f64>,
 ) -> PyResult<Vec<f64>> {
-    py.detach(move || pairwise_probability(&coefficients, &left, &right))
+    py.detach(move || pairwise_probability(&left, &right, &coefficients))
         .map_err(PyValueError::new_err)
 }
 
 #[pyfunction]
-#[pyo3(signature = (coefficients, items, n_samples=1, seed=42))]
+#[pyo3(signature = (items, coefficients, n_samples=1, seed=42))]
 pub fn plackett_luce_sample(
     py: Python<'_>,
-    coefficients: Vec<f64>,
     items: Vec<String>,
+    coefficients: Vec<f64>,
     n_samples: usize,
     seed: u64,
 ) -> PyResult<Vec<Vec<String>>> {
-    py.detach(move || sample(&coefficients, &items, n_samples, seed))
+    py.detach(move || sample(&items, &coefficients, n_samples, seed))
         .map_err(PyValueError::new_err)
 }

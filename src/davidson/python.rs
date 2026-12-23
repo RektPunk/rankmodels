@@ -17,7 +17,7 @@ pub struct PyDavidsonFit {
     #[pyo3(get)]
     tie_parameter_se: f64,
     #[pyo3(get)]
-    levels: Vec<String>,
+    items: Vec<String>,
     #[pyo3(get)]
     log_likelihood: f64,
     #[pyo3(get)]
@@ -32,7 +32,7 @@ impl From<DavidsonFit> for PyDavidsonFit {
             std_errors: model.std_errors,
             tie_parameter: model.tie_parameter,
             tie_parameter_se: model.tie_parameter_se,
-            levels: model.levels,
+            items: model.items,
             log_likelihood: model.log_likelihood,
             converged: model.converged,
         }
@@ -40,7 +40,7 @@ impl From<DavidsonFit> for PyDavidsonFit {
 }
 
 #[pyfunction]
-#[pyo3(signature = (left, right, outcome, weights, levels, tol=1e-10, max_iter=100))]
+#[pyo3(signature = (left, right, outcome, weights, items, tol=1e-10, max_iter=100))]
 #[allow(clippy::too_many_arguments)]
 pub fn davidson_fit(
     py: Python<'_>,
@@ -48,7 +48,7 @@ pub fn davidson_fit(
     right: Vec<usize>,
     outcome: Vec<i32>,
     weights: Vec<f64>,
-    levels: Vec<String>,
+    items: Vec<String>,
     tol: f64,
     max_iter: usize,
 ) -> PyResult<PyDavidsonFit> {
@@ -57,7 +57,7 @@ pub fn davidson_fit(
         right,
         outcome,
         weights,
-        levels,
+        items,
     };
     let options = FitOptions { tol, max_iter };
     py.detach(move || fit(&design, &options))
@@ -66,38 +66,38 @@ pub fn davidson_fit(
 }
 
 #[pyfunction]
-#[pyo3(signature = (coefficients, tie_parameter, left, right))]
+#[pyo3(signature = (left, right, coefficients, tie_parameter))]
 pub fn davidson_predict(
     py: Python<'_>,
-    coefficients: Vec<f64>,
-    tie_parameter: f64,
     left: Vec<usize>,
     right: Vec<usize>,
+    coefficients: Vec<f64>,
+    tie_parameter: f64,
 ) -> PyResult<(Vec<f64>, Vec<f64>, Vec<f64>)> {
-    py.detach(move || predict(&coefficients, tie_parameter, &left, &right))
+    py.detach(move || predict(&left, &right, &coefficients, tie_parameter))
         .map_err(PyValueError::new_err)
 }
 
 #[pyfunction]
-#[pyo3(signature = (coefficients, tie_parameter, left, right, outcome, weights))]
+#[pyo3(signature = (left, right, outcome, weights, coefficients, tie_parameter))]
 #[allow(clippy::too_many_arguments)]
 pub fn davidson_log_prob(
     py: Python<'_>,
-    coefficients: Vec<f64>,
-    tie_parameter: f64,
     left: Vec<usize>,
     right: Vec<usize>,
     outcome: Vec<i32>,
     weights: Vec<f64>,
+    coefficients: Vec<f64>,
+    tie_parameter: f64,
 ) -> PyResult<Vec<f64>> {
     py.detach(move || {
         log_prob(
-            &coefficients,
-            tie_parameter,
             &left,
             &right,
             &outcome,
             &weights,
+            &coefficients,
+            tie_parameter,
         )
     })
     .map_err(PyValueError::new_err)

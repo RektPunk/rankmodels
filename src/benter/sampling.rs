@@ -32,8 +32,8 @@ fn sample_stage<R: RngExt + ?Sized>(
 }
 
 pub fn sample(
-    coefficients: &[f64],
     items: &[String],
+    coefficients: &[f64],
     damping: &[f64],
     n_samples: usize,
     seed: u64,

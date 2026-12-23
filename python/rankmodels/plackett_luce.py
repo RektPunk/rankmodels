@@ -97,7 +97,7 @@ class PlackettLuce(Model):
         """Return the probability that the first item beats the second."""
         left, right = self._pair_indices(comparisons)
         return np.asarray(
-            plackett_luce_predict(self._coefficients, left, right), dtype=float
+            plackett_luce_predict(left, right, self._coefficients), dtype=float
         )
 
     def log_prob(self, rankings: Sequence[Sequence[str]]) -> NDArray[np.float64]:
@@ -105,7 +105,7 @@ class PlackettLuce(Model):
         self.check_fitted()
         rows = ranking_rows(rankings)
         return np.asarray(
-            plackett_luce_log_prob(rows, self._coefficients, self.items), dtype=float
+            plackett_luce_log_prob(rows, self.items, self._coefficients), dtype=float
         )
 
     def score(self, rankings: Sequence[Sequence[str]]) -> float:
@@ -124,6 +124,6 @@ class PlackettLuce(Model):
         return [
             list(ranking)
             for ranking in plackett_luce_sample(
-                self._coefficients, self.items, count, drawn_seed
+                self.items, self._coefficients, count, drawn_seed
             )
         ]
