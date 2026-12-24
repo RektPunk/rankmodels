@@ -56,10 +56,10 @@ class Benter(PairwiseComparisonModel):
             for name, value in zip(coef_names, result.coefficients, strict=True)
         }
         self.abilities, self.ability_se = abilities_from_coefficients(
+            result.items,
             coef_names,
             result.coefficients,
             result.std_errors,
-            result.items,
         )
         self.damping = [float(value) for value in result.damping]
         self.damping_se = [float(value) for value in result.damping_se]

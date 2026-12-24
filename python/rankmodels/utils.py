@@ -76,10 +76,10 @@ def pair_columns(
 
 
 def abilities_from_coefficients(
+    names: Sequence[str],
     coef_names: Sequence[str],
     coefficients: Sequence[float],
     std_errors: Sequence[float],
-    names: Sequence[str],
 ) -> tuple[dict[str, float], dict[str, float]]:
     positions = {name: index for index, name in enumerate(coef_names)}
     abilities: dict[str, float] = {}

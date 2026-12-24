@@ -54,10 +54,10 @@ class BradleyTerry(PairwiseComparisonModel):
             for name, value in zip(coef_names, result.coefficients, strict=True)
         }
         self.abilities, self.ability_se = abilities_from_coefficients(
+            result.items,
             coef_names,
             result.coefficients,
             result.std_errors,
-            result.items,
         )
         self.log_likelihood = float(result.log_likelihood)
         self.converged = bool(result.converged)

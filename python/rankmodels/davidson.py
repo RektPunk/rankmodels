@@ -47,10 +47,10 @@ class Davidson(TiePairwiseComparisonModel):
             for name, value in zip(coef_names, result.coefficients, strict=True)
         }
         self.abilities, self.ability_se = abilities_from_coefficients(
+            result.items,
             coef_names,
             result.coefficients,
             result.std_errors,
-            result.items,
         )
         self.tie_parameter = float(result.tie_parameter)
         self.tie_parameter_se = float(result.tie_parameter_se)

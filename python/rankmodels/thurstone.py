@@ -56,10 +56,10 @@ class Thurstone(PairwiseComparisonModel):
         self._coefficients = list(self.coefficients.values())
         self._positions = {name: index for index, name in enumerate(self.coefficients)}
         self.abilities, self.ability_se = abilities_from_coefficients(
+            result.items,
             coef_names,
             result.coefficients,
             result.std_errors,
-            result.items,
         )
         self.log_likelihood = float(result.log_likelihood)
         self.converged = bool(result.converged)
