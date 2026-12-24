@@ -4,22 +4,18 @@ from typing import Self
 import numpy as np
 from numpy.typing import NDArray
 
-from .base import Model
+from .base import MallowsRankingModel
 from .constants import DEFAULT_N_SAMPLES, DEFAULT_SEED
 from .rankmodels import mallows_fit, mallows_log_prob, mallows_sample
 from .utils import mean_log_prob, prior_weights, ranking_rows, sample_args
 
 
-class Mallows(Model):
-    center: list[str]
+class Mallows(MallowsRankingModel):
     phi: float
-    distance: float
 
     def __init__(self) -> None:
         super().__init__()
-        self.center = []
         self.phi = float("nan")
-        self.distance = 0.0
 
     def fit(
         self,

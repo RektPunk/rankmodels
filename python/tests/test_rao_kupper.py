@@ -126,7 +126,7 @@ def test_validation_errors():
         model.log_prob([("a", "b")], outcome=[2])
     with pytest.raises(ValueError, match="weights must be finite"):
         model.log_prob([("a", "b")], outcome=[1], weights=[-1.0])
-    with pytest.raises(ValueError, match="unknown player"):
+    with pytest.raises(ValueError, match="unknown item"):
         model.predict([("a", "d")])
 
     with pytest.raises(ValueError, match="cannot be compared with itself"):

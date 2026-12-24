@@ -4,7 +4,7 @@ from typing import Self
 import numpy as np
 from numpy.typing import NDArray
 
-from .base import TieComparisonModel
+from .base import TiePairwiseComparisonModel
 from .rankmodels import davidson_fit, davidson_log_prob, davidson_predict
 from .utils import (
     abilities_from_coefficients,
@@ -16,7 +16,7 @@ from .utils import (
 )
 
 
-class Davidson(TieComparisonModel):
+class Davidson(TiePairwiseComparisonModel):
     def fit(
         self,
         comparisons: Sequence[Sequence[str]],
@@ -62,16 +62,6 @@ class Davidson(TieComparisonModel):
         self._positions = {name: index for index, name in enumerate(self.coefficients)}
         self._fitted = True
         return self
-
-    def _pair_indices(
-        self, comparisons: Sequence[Sequence[str]]
-    ) -> tuple[list[int], list[int]]:
-        self.check_fitted()
-        rows = pair_rows(comparisons)
-        unknown = {player for pair in rows for player in pair} - set(self.abilities)
-        if unknown:
-            raise ValueError(f"unknown player '{min(unknown)}'")
-        return pair_columns(rows, self._positions)
 
     def predict(self, comparisons: Sequence[Sequence[str]]) -> NDArray[np.float64]:
         """Return fitted probabilities for first, tie, and second."""

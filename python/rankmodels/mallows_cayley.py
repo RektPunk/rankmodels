@@ -4,7 +4,7 @@ from typing import Self
 import numpy as np
 from numpy.typing import NDArray
 
-from .base import Model
+from .base import MallowsRankingModel
 from .constants import DEFAULT_N_SAMPLES, DEFAULT_SEED
 from .rankmodels import (
     mallows_cayley_fit,
@@ -14,16 +14,12 @@ from .rankmodels import (
 from .utils import mean_log_prob, prior_weights, ranking_rows, sample_args
 
 
-class MallowsCayley(Model):
-    center: list[str]
+class MallowsCayley(MallowsRankingModel):
     phi: float
-    distance: float
 
     def __init__(self) -> None:
         super().__init__()
-        self.center = []
         self.phi = float("nan")
-        self.distance = 0.0
 
     def fit(
         self,

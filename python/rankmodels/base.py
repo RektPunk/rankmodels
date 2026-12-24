@@ -1,7 +1,7 @@
 from collections.abc import Sequence
 
-from .constants import DEFAULT_MAX_ITER, DEFAULT_TOL
-from .utils import float_vector, is_integer
+from .constants import DEFAULT_MAX_ITER, DEFAULT_TOL, NEUTRAL_PROBABILITY
+from .utils import float_vector, is_integer, pair_columns, pair_rows
 
 Y_RANGE = "y must contain finite probabilities in [0, 1]"
 OUTCOME_RANGE = "outcome must contain -1, 0, or 1"
@@ -25,7 +25,54 @@ class Model:
             raise RuntimeError(FIT_REQUIRED)
 
 
-class ComparisonModel(Model):
+class MallowsRankingModel(Model):
+    center: list[str]
+    distance: float
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.center = []
+        self.distance = 0.0
+
+
+class PairwiseMatrixModel(Model):
+    items: list[str]
+    probabilities: dict[tuple[str, str], float]
+    _index: dict[str, int]
+    _matrix_cache: list[list[float]]
+    _matrix_signature: tuple[tuple[tuple[str, str], float], ...] | None
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.items = []
+        self.probabilities = {}
+        self._index = {}
+        self._matrix_cache = []
+        self._matrix_signature = None
+
+    def _matrix(self) -> list[list[float]]:
+        signature = tuple(
+            sorted((pair, value) for pair, value in self.probabilities.items())
+        )
+        if signature == self._matrix_signature:
+            return self._matrix_cache
+
+        size = len(self.items)
+        matrix = [[NEUTRAL_PROBABILITY] * size for _ in range(size)]
+        for (first, second), value in self.probabilities.items():
+            left = self._index[first]
+            right = self._index[second]
+            # Use the upper triangle as canonical and derive the reverse below.
+            if left >= right:
+                continue
+            matrix[left][right] = value
+            matrix[right][left] = 1.0 - value
+        self._matrix_cache = matrix
+        self._matrix_signature = signature
+        return matrix
+
+
+class PairwiseComparisonModel(Model):
     coefficients: dict[str, float]
     abilities: dict[str, float]
     ability_se: dict[str, float]
@@ -36,15 +83,18 @@ class ComparisonModel(Model):
     _positions: dict[str, int]
 
     def __init__(
-        self, *, tol: float = DEFAULT_TOL, max_iter: int = DEFAULT_MAX_ITER
+        self,
+        *,
+        tol: float = DEFAULT_TOL,
+        max_iter: int = DEFAULT_MAX_ITER,
     ) -> None:
         super().__init__()
-        self._tol = float(tol)
-        self._max_iter = int(max_iter)
         self.coefficients = {}
         self.abilities = {}
         self.ability_se = {}
         self.converged = False
+        self._tol = float(tol)
+        self._max_iter = int(max_iter)
         self._coefficients = []
         self._positions = {}
 
@@ -55,8 +105,18 @@ class ComparisonModel(Model):
             raise ValueError(Y_RANGE)
         return result
 
+    def _pair_indices(
+        self, comparisons: Sequence[Sequence[str]]
+    ) -> tuple[list[int], list[int]]:
+        self.check_fitted()
+        rows = pair_rows(comparisons)
+        unknown = {item for pair in rows for item in pair} - set(self.abilities)
+        if unknown:
+            raise ValueError(f"unknown item '{min(unknown)}'")
+        return pair_columns(rows, self._positions)
 
-class TieComparisonModel(ComparisonModel):
+
+class TiePairwiseComparisonModel(PairwiseComparisonModel):
     tie_parameter: float
     tie_parameter_se: float
 

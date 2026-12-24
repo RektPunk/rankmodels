@@ -4,7 +4,7 @@ from typing import Self
 import numpy as np
 from numpy.typing import NDArray
 
-from .base import Model
+from .base import PairwiseComparisonModel
 from .constants import DEFAULT_MAX_ITER, DEFAULT_N_SAMPLES, DEFAULT_SEED, DEFAULT_TOL
 from .rankmodels import (
     plackett_luce_fit,
@@ -15,24 +15,14 @@ from .rankmodels import (
 from .utils import (
     abilities_from_coefficients,
     mean_log_prob,
-    pair_columns,
-    pair_rows,
     prior_weights,
     ranking_rows,
     sample_args,
 )
 
 
-class PlackettLuce(Model):
-    coefficients: dict[str, float]
-    abilities: dict[str, float]
-    ability_se: dict[str, float]
-    converged: bool
+class PlackettLuce(PairwiseComparisonModel):
     items: list[str]
-    _tol: float
-    _max_iter: int
-    _coefficients: list[float]
-    _positions: dict[str, int]
 
     def __init__(
         self,
@@ -40,16 +30,8 @@ class PlackettLuce(Model):
         tol: float = DEFAULT_TOL,
         max_iter: int = DEFAULT_MAX_ITER,
     ) -> None:
-        super().__init__()
-        self._tol = float(tol)
-        self._max_iter = int(max_iter)
-        self.coefficients = {}
-        self.abilities = {}
-        self.ability_se = {}
-        self.converged = False
+        super().__init__(tol=tol, max_iter=max_iter)
         self.items = []
-        self._coefficients = []
-        self._positions = {}
 
     def fit(
         self,
@@ -84,16 +66,6 @@ class PlackettLuce(Model):
         self._positions = {name: index for index, name in enumerate(self.coefficients)}
         self._fitted = True
         return self
-
-    def _pair_indices(
-        self, comparisons: Sequence[Sequence[str]]
-    ) -> tuple[list[int], list[int]]:
-        self.check_fitted()
-        rows = pair_rows(comparisons)
-        unknown = {item for pair in rows for item in pair} - set(self.abilities)
-        if unknown:
-            raise ValueError("comparison contains an unknown item")
-        return pair_columns(rows, self._positions)
 
     def predict(self, comparisons: Sequence[Sequence[str]]) -> NDArray[np.float64]:
         """Return the probability that the first item beats the second."""

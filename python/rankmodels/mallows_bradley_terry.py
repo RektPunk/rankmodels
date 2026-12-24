@@ -4,8 +4,8 @@ from typing import Self
 import numpy as np
 from numpy.typing import NDArray
 
-from .base import Model
-from .constants import DEFAULT_N_SAMPLES, DEFAULT_SEED, NEUTRAL_PROBABILITY
+from .base import PairwiseMatrixModel
+from .constants import DEFAULT_N_SAMPLES, DEFAULT_SEED
 from .rankmodels import (
     mallows_bradley_terry_fit,
     mallows_bradley_terry_log_prob,
@@ -14,22 +14,12 @@ from .rankmodels import (
 from .utils import mean_log_prob, pair_rows, prior_weights, ranking_rows, sample_args
 
 
-class MallowsBradleyTerry(Model):
-    items: list[str]
+class MallowsBradleyTerry(PairwiseMatrixModel):
     abilities: dict[str, float]
-    probabilities: dict[tuple[str, str], float]
-    _index: dict[str, int]
-    _matrix_cache: list[list[float]]
-    _matrix_signature: tuple[tuple[tuple[str, str], float], ...] | None
 
     def __init__(self) -> None:
         super().__init__()
-        self.items = []
         self.abilities = {}
-        self.probabilities = {}
-        self._index = {}
-        self._matrix_cache = []
-        self._matrix_signature = None
 
     def fit(
         self,
@@ -62,27 +52,6 @@ class MallowsBradleyTerry(Model):
         self._matrix_signature = None
         self._fitted = True
         return self
-
-    def _matrix(self) -> list[list[float]]:
-        signature = tuple(
-            sorted((pair, value) for pair, value in self.probabilities.items())
-        )
-        if signature == self._matrix_signature:
-            return self._matrix_cache
-
-        size = len(self.items)
-        matrix = [[NEUTRAL_PROBABILITY] * size for _ in range(size)]
-        for (first, second), value in self.probabilities.items():
-            left = self._index[first]
-            right = self._index[second]
-            # Use the upper triangle as canonical and derive the reverse below.
-            if left >= right:
-                continue
-            matrix[left][right] = value
-            matrix[right][left] = 1.0 - value
-        self._matrix_cache = matrix
-        self._matrix_signature = signature
-        return matrix
 
     def predict(self, comparisons: Sequence[Sequence[str]]) -> NDArray[np.float64]:
         """Return the fitted probability that the first item beats the second."""
